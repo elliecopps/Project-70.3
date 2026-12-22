@@ -25,3 +25,7 @@ The M0 implementation uses thin Expo Router screens under `app/`, shared UI unde
 ## M0 screen review
 
 Run `npm start` and check Today and Calendar on a narrow iOS or Android simulator/device. Automated interaction tests and a static web export run in CI. See [screen verification notes](docs/verification/m0-screens.md).
+
+## Local Supabase database checks
+
+M1 migrations and two-athlete RLS tests use the local Supabase stack. Start Docker, then run `npm run db:start` and `npm run db:test`. Run `npm run db:stop` when finished. These commands use the pinned Supabase CLI 3.8.0 through `npx`; they do not need a hosted project or production credentials. The current M1 slice defines the database boundary only. App authentication and persistence are added in follow-up slices.
