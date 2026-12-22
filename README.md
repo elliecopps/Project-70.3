@@ -21,3 +21,7 @@ Run `npm run format:check`, `npm run lint`, `npm run typecheck`, `npm test`, and
 ## Architecture
 
 The M0 implementation uses thin Expo Router screens under `app/`, shared UI under `src/components/ui/`, and a typed calendar feature under `src/features/calendar/`. The broader target architecture and data ownership model are described in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Personal records will require authentication and row-level security before persistence. See [the M0 architecture decision](docs/adr/0001-m0-foundation.md) for the current implementation tradeoffs.
+
+## M0 screen review
+
+Run `npm start` and check Today and Calendar on a narrow iOS or Android simulator/device. Automated interaction tests and a static web export run in CI. See [screen verification notes](docs/verification/m0-screens.md).

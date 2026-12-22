@@ -20,12 +20,12 @@ export function Card({
   title,
   children,
 }: {
-  title: string;
+  title?: string;
   children: ReactNode;
 }) {
   return (
     <View style={styles.card}>
-      <Text style={styles.cardTitle}>{title}</Text>
+      {title ? <Text style={styles.cardTitle}>{title}</Text> : null}
       {children}
     </View>
   );
@@ -35,22 +35,22 @@ export function Body({ children }: { children: ReactNode }) {
 }
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: palette.background },
-  body: { padding: 20, gap: 16, paddingBottom: 36 },
+  body: { padding: 16, gap: 12, paddingBottom: 36 },
   demo: {
     color: palette.forest,
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: "700",
     letterSpacing: 1,
   },
-  title: { color: palette.ink, fontSize: 30, fontWeight: "700" },
+  title: { color: palette.ink, fontSize: 28, fontWeight: "700" },
   card: {
     backgroundColor: palette.surface,
     borderColor: palette.border,
     borderWidth: 1,
     borderRadius: 16,
-    padding: 18,
-    gap: 10,
+    padding: 16,
+    gap: 9,
   },
-  cardTitle: { color: palette.ink, fontSize: 20, fontWeight: "700" },
-  text: { color: palette.muted, fontSize: 16, lineHeight: 23 },
+  cardTitle: { color: palette.ink, fontSize: 18, fontWeight: "700" },
+  text: { color: palette.muted, fontSize: 15, lineHeight: 22 },
 });
