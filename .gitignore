@@ -5,3 +5,5 @@ dist/
 .env.local
 *.tsbuildinfo
 supabase/.temp/
+
+expo-env.d.ts
