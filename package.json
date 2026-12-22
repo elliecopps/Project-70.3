@@ -40,5 +40,10 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },
-  "private": true
+  "private": true,
+  "overrides": {
+    "simple-plist": {
+      "plist": "^5.0.1"
+    }
+  }
 }
