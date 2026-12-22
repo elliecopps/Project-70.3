@@ -15,3 +15,5 @@ Read all docs under docs/ before modifying the app. Follow the documented produc
 - Food inventory expiration must be configurable; avoid promising any perishable item will keep two weeks without checking package and storage conditions.
 - Maintain demo seed and production athlete data separately. Include tests for calculations, access controls and rescheduling rules.
 - Make small, reviewable PRs; run formatter, lint, typecheck and tests. If credentials unavailable, implement honest mock adapters rather than pretending an integration is live.
+
+Read `docs/ENGINEERING_STANDARDS.md` and `docs/COST_EFFICIENT_DEVELOPMENT.md` for every implementation task. Engineering quality requirements remain mandatory.
