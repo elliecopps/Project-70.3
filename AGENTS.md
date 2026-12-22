@@ -19,3 +19,5 @@ Read all docs under docs/ before modifying the app. Follow the documented produc
 ## Mandatory engineering quality gate
 
 **Read and comply with [`docs/ENGINEERING_STANDARDS.md`](docs/ENGINEERING_STANDARDS.md) before designing, generating, editing or reviewing code.** The requirements there are binding acceptance criteria for every milestone and PR. Favor expert-grade production engineering—simple coherent modular architecture, strict types and validation, actual tests, privacy/security, accessibility, observability, honest error states, maintainable documentation, and human review. Do not sacrifice foundations for demo speed. Reject changes that do not meet the definition of done, and disclose any temporarily unavailable validation. Never mark unimplemented mock features as production-capable.
+
+Read `docs/COST_EFFICIENT_DEVELOPMENT.md` for budget and model-selection guidance. These practices do not reduce any engineering quality requirements.
