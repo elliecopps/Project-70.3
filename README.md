@@ -1,6 +1,14 @@
 # Project 70.3
 
-An Expo Router and TypeScript foundation for an endurance training app. M0 contains clearly fabricated, local-only demo sessions. Calendar moves reset when the app closes. There is no account, persistence, sync, or AI integration yet.
+A clean, motivating, AI-supported endurance training mobile app for athletes preparing for races, initially Ironman 70.3. The product is designed to grow from its first athlete to multi-user use with athlete-isolated data and self-service onboarding.
+
+## Product direction
+
+The app is being built in phases. M0 is the documented foundation: Expo Router, five-tab navigation and clearly labeled local demo data. Calendar moves in M0 are temporary and reset when the app closes. No athlete account, persistence, provider sync or AI coaching is implemented yet.
+
+The intended product includes a useful daily training view, flexible calendar and workout guidance, durable athlete data and activity imports, coaching informed by approved training context, practical nutrition and fueling, and evidence-based progress and race projections. The full staged scope and acceptance criteria remain in [docs/ROADMAP.md](docs/ROADMAP.md), with product behavior in [docs/PRODUCT.md](docs/PRODUCT.md), coaching requirements in [docs/COACHING.md](docs/COACHING.md), and design guidance in [docs/DESIGN.md](docs/DESIGN.md).
+
+Development proceeds through reviewable milestones. M1 adds onboarding, authentication and persistent, athlete-scoped training records. Later phases add coaching, nutrition, connected activities, motivation and automation. M0 screens and demo state are starting points, not the completed product.
 
 ## Setup
 
@@ -12,4 +20,4 @@ Run `npm run format:check`, `npm run lint`, `npm run typecheck`, `npm test`, and
 
 ## Architecture
 
-Expo Router files under `app/` contain navigation and thin screens. Shared UI is under `src/components/ui/`. The calendar feature owns its typed planned-session model and pure rescheduling function under `src/features/calendar/`. See `docs/adr/0001-m0-foundation.md`. Future athlete data requires authentication and row-level security before persistence is introduced.
+The M0 implementation uses thin Expo Router screens under `app/`, shared UI under `src/components/ui/`, and a typed calendar feature under `src/features/calendar/`. The broader target architecture and data ownership model are described in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Personal records will require authentication and row-level security before persistence. See [the M0 architecture decision](docs/adr/0001-m0-foundation.md) for the current implementation tradeoffs.
