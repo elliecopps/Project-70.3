@@ -1,5 +1,7 @@
+import { supabase } from "../../src/lib/supabase";
+import { PersonalProgress } from "../../src/features/planner/PlannerScreens";
 import { Screen, Card, Body } from "../../src/components/ui/Screen";
-export default function Progress() {
+function Progress() {
   return (
     <Screen title="Progress">
       <Card title="Coming in a later milestone">
@@ -10,4 +12,8 @@ export default function Progress() {
       </Card>
     </Screen>
   );
+}
+
+export default function ProgressRoute() {
+  return supabase ? <PersonalProgress /> : <Progress />;
 }

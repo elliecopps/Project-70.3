@@ -1,3 +1,7 @@
+import { ActivityRecord } from "./ActivityRecord";
+import { SessionControls } from "./SessionControls";
+import { weeklyTotals } from "./activities";
+import { ActivityForm } from "./ActivityForm";
 import { GoalForm, WorkoutForm, PlanImportForm } from "./PlannerForms";
 import { useState } from "react";
 import { Text, View } from "react-native";
@@ -38,10 +42,15 @@ export function TrainingStatus() {
   );
 }
 export function PersonalToday() {
-  const { sessions, goal, loading, error } = usePlanner();
+  const { sessions, goal, activities, loading, error } = usePlanner();
   const today = todayInZone(zone());
   const next = [...sessions]
-    .filter((s) => s.status === "planned" && s.scheduled_date >= today)
+    .filter(
+      (s) =>
+        s.status === "planned" &&
+        !activities.some((a) => a.planned_session_id === s.id) &&
+        s.scheduled_date >= today,
+    )
     .sort((a, b) =>
       `${a.scheduled_date}${a.scheduled_time}`.localeCompare(
         `${b.scheduled_date}${b.scheduled_time}`,
@@ -88,6 +97,7 @@ export function PersonalToday() {
             </Body>
           </Card>
         ))}
+      <WeeklySummary />
       <GoalForm key={goal?.id ?? "new"} goal={goal} />
     </Screen>
   );
@@ -183,9 +193,80 @@ export function PersonalCalendar() {
           />
         </Card>
       )}
+      {selected && (
+        <SessionControls
+          key={selected.id}
+          session={sessions.find((s) => s.id === selected.id) ?? selected}
+        />
+      )}
       <Notice>{message}</Notice>
       <WorkoutForm onSaved={setSession} />
       <PlanImportForm onImported={reload} />
+    </Screen>
+  );
+}
+
+export function WeeklySummary() {
+  const { sessions, activities } = usePlanner();
+  const [week, setWeek] = useState(mondayOf(todayInZone(zone())));
+  const totals = weeklyTotals(sessions, activities, week, zone());
+  return (
+    <Card title={`Week of ${week}`}>
+      <Body>
+        Actuals use your device timezone ({zone()}). Planned values include
+        explicitly entered step durations and distances; missing values and rest
+        are not estimated.
+      </Body>
+      <View style={{ flexDirection: "row", gap: 12 }}>
+        <Action
+          title="Earlier totals"
+          onPress={() => setWeek(shiftDate(week, -7))}
+        />
+        <Action
+          title="Later totals"
+          onPress={() => setWeek(shiftDate(week, 7))}
+        />
+      </View>
+      {totals.map((t) => (
+        <Body key={t.sport}>
+          {t.sport}: {t.completedCount} activities / {t.plannedCount} workouts
+          planned · {t.actualMeters} m actual / {t.plannedMeters} m planned ·{" "}
+          {Math.round(t.actualSeconds / 60)} min actual /{" "}
+          {Math.round(t.plannedSeconds / 60)} min planned
+          {t.missingDistances
+            ? ` · ${t.missingDistances} actual distances unknown`
+            : ""}
+        </Body>
+      ))}
+    </Card>
+  );
+}
+export function PersonalProgress() {
+  const { activities, loading, error } = usePlanner();
+  const [logging, setLogging] = useState(false);
+  return (
+    <Screen title="Your activity record" demo={false}>
+      <TrainingStatus />
+      {!loading && !error && (
+        <>
+          <WeeklySummary />
+          <Action
+            title="Record unplanned activity"
+            onPress={() => setLogging(true)}
+          />
+          {logging && (
+            <ActivityForm session={null} onClose={() => setLogging(false)} />
+          )}
+          {activities.length === 0 && (
+            <Body>No actual activities recorded yet.</Body>
+          )}
+          {[...activities]
+            .sort((a, b) => b.started_at.localeCompare(a.started_at))
+            .map((a) => (
+              <ActivityRecord key={a.id} activity={a} />
+            ))}
+        </>
+      )}
     </Screen>
   );
 }

@@ -1,0 +1,108 @@
+import { z } from "zod";
+import { backend } from "../../lib/supabase";
+import { SessionRow, sportSchema, todayInZone, shiftDate } from "./schema";
+import { timeZoneSchema } from "../account/model";
+export const activityInputSchema = z.object({
+  planned_session_id: z.uuid().nullable(),
+  sport: sportSchema,
+  started_at: z.iso.datetime({ offset: true }),
+  time_zone: timeZoneSchema,
+  elapsed_seconds: z.number().int().positive().max(604800),
+  distance_meters: z.number().positive().max(1000000).nullable(),
+  notes: z.string().max(2000).nullable(),
+});
+export const activitySchema = activityInputSchema.extend({ id: z.uuid() });
+export type ActivityInput = z.infer<typeof activityInputSchema>;
+export type Activity = z.infer<typeof activitySchema>;
+export async function loadActivities() {
+  const {
+    data: { user },
+    error: authError,
+  } = await backend().auth.getUser();
+  if (!user || authError) throw new Error("Sign in again");
+  const result: Activity[] = [];
+  for (let offset = 0; ; offset += 500) {
+    const { data, error } = await backend()
+      .from("completed_activities")
+      .select("*")
+      .eq("user_id", user.id)
+      .order("id")
+      .range(offset, offset + 499);
+    if (error) throw error;
+    const page = z.array(activitySchema).parse(data);
+    result.push(...page);
+    if (page.length < 500) return result;
+  }
+}
+export async function recordActivity(value: ActivityInput) {
+  const input = activityInputSchema.parse(value);
+  const {
+    data: { user },
+    error: authError,
+  } = await backend().auth.getUser();
+  if (!user || authError) throw new Error("Sign in again");
+  const { data, error } = await backend()
+    .from("completed_activities")
+    .insert({ ...input, user_id: user.id })
+    .select()
+    .single();
+  if (error) throw error;
+  return activitySchema.parse(data);
+}
+export function weeklyTotals(
+  sessions: SessionRow[],
+  activities: Activity[],
+  week: string,
+  zone: string,
+) {
+  const end = shiftDate(week, 7);
+  return sportSchema.options.map((sport) => {
+    const planned = sessions.filter(
+      (s) =>
+        s.sport === sport &&
+        s.status === "planned" &&
+        s.scheduled_date >= week &&
+        s.scheduled_date < end,
+    );
+    const actual = activities.filter((a) => {
+      const day = todayInZone(zone, new Date(a.started_at));
+      return a.sport === sport && day >= week && day < end;
+    });
+    return {
+      sport,
+      plannedCount: planned.length,
+      completedCount: actual.length,
+      plannedMeters: planned.reduce(
+        (n, s) =>
+          n +
+          s.workout_steps.reduce(
+            (sum, step) =>
+              sum + (step.distanceMeters ?? 0) * (step.repeats ?? 1),
+            0,
+          ),
+        0,
+      ),
+      plannedSeconds: planned.reduce(
+        (n, s) =>
+          n +
+          s.workout_steps.reduce(
+            (sum, step) =>
+              sum + (step.durationMinutes ?? 0) * 60 * (step.repeats ?? 1),
+            0,
+          ),
+        0,
+      ),
+      actualMeters: actual.reduce((n, a) => n + (a.distance_meters ?? 0), 0),
+      actualSeconds: actual.reduce((n, a) => n + a.elapsed_seconds, 0),
+      missingDistances: actual.filter((a) => a.distance_meters === null).length,
+    };
+  });
+}
+export async function deleteActivity(id: string) {
+  const { data, error } = await backend()
+    .from("completed_activities")
+    .delete()
+    .eq("id", z.uuid().parse(id))
+    .select("id");
+  if (error || data?.length !== 1) throw new Error("Could not delete activity");
+}
