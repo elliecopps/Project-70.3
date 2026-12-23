@@ -4,7 +4,7 @@ jest.mock("../../lib/supabase", () => ({ backend: jest.fn() }));
 it("totals actual records separately, retaining unknown distances and timezone boundaries", () => {
   const sessions: SessionRow[] = [
     {
-      id: "40000000-0000-0000-0000-000000000004",
+      id: "40000000-0000-4000-8000-000000000004",
       title: "Intervals",
       sport: "swim",
       scheduled_date: "2027-01-04",
@@ -25,7 +25,7 @@ it("totals actual records separately, retaining unknown distances and timezone b
     },
   ];
   const activity = {
-    id: "50000000-0000-0000-0000-000000000005",
+    id: "50000000-0000-4000-8000-000000000005",
     planned_session_id: sessions[0].id,
     sport: "swim" as const,
     started_at: "2027-01-05T01:00:00Z",

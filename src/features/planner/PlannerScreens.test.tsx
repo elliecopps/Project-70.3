@@ -15,7 +15,7 @@ jest.mock("./repository", () => ({
 it("shares a confirmed server reschedule with Today and preserves state on failure", async () => {
   const date = todayInZone(Intl.DateTimeFormat().resolvedOptions().timeZone);
   const workout = {
-    id: "40000000-0000-0000-0000-000000000004",
+    id: "40000000-0000-4000-8000-000000000004",
     title: "Personal swim",
     sport: "swim",
     scheduled_date: date,

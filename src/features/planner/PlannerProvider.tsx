@@ -64,6 +64,12 @@ export function PlannerProvider({ children }: { children: ReactNode }) {
       alive.current = false;
     };
   }, [fetchData]);
+  function mutate(update: (old: Data) => Data) {
+    generation.current++;
+    setLoading(false);
+    setError("");
+    setData(update);
+  }
   return (
     <Context.Provider
       value={{
@@ -75,28 +81,29 @@ export function PlannerProvider({ children }: { children: ReactNode }) {
           setError("");
           return fetchData();
         },
-        setSession: (session) =>
-          setData((old) => ({
+        setSession: (session) => {
+          mutate((old) => ({
             ...old,
             sessions: [
               ...old.sessions.filter((s) => s.id !== session.id),
               session,
             ],
-          })),
+          }));
+        },
         removeActivity: (id) =>
-          setData((old) => ({
+          mutate((old) => ({
             ...old,
             activities: old.activities.filter((a) => a.id !== id),
           })),
         setActivity: (activity) =>
-          setData((old) => ({
+          mutate((old) => ({
             ...old,
             activities: [
               ...old.activities.filter((a) => a.id !== activity.id),
               activity,
             ],
           })),
-        setGoal: (goal) => setData((old) => ({ ...old, goal })),
+        setGoal: (goal) => mutate((old) => ({ ...old, goal })),
       }}
     >
       {children}
