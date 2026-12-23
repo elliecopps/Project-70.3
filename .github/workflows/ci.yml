@@ -9,7 +9,13 @@ jobs:
         with:
           node-version: "24"
           cache: npm
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.2.7
       - run: npm ci
+      - run: deno check supabase/functions/coach/index.ts
+      - run: deno lint supabase/functions/coach
+      - run: deno test supabase/functions/coach
       - run: npm run format:check
       - run: npm run lint
       - run: npm run typecheck
