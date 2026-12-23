@@ -1,0 +1,80 @@
+import {
+  createContext,
+  ReactNode,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
+import { Goal, SessionRow } from "./schema";
+import { loadPlanner } from "./repository";
+type Data = { sessions: SessionRow[]; goal: Goal | null };
+type Planner = Data & {
+  loading: boolean;
+  error: string;
+  reload: () => Promise<void>;
+  setSession: (session: SessionRow) => void;
+  setGoal: (goal: Goal) => void;
+};
+const Context = createContext<Planner | null>(null);
+export function usePlanner() {
+  const value = useContext(Context);
+  if (!value) throw new Error("Planner provider missing");
+  return value;
+}
+export function PlannerProvider({ children }: { children: ReactNode }) {
+  const [data, setData] = useState<Data>({ sessions: [], goal: null });
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const alive = useRef(false);
+  const generation = useRef(0);
+  const fetchData = useCallback(() => {
+    const request = ++generation.current;
+    return loadPlanner()
+      .then((next) => {
+        if (alive.current && request === generation.current) setData(next);
+      })
+      .catch(() => {
+        if (alive.current && request === generation.current)
+          setError(
+            "Could not load your training. Check your connection and retry. Existing data has not been replaced.",
+          );
+      })
+      .finally(() => {
+        if (alive.current && request === generation.current) setLoading(false);
+      });
+  }, []);
+  useEffect(() => {
+    alive.current = true;
+    void fetchData();
+    return () => {
+      alive.current = false;
+    };
+  }, [fetchData]);
+  return (
+    <Context.Provider
+      value={{
+        ...data,
+        loading,
+        error,
+        reload: () => {
+          setLoading(true);
+          setError("");
+          return fetchData();
+        },
+        setSession: (session) =>
+          setData((old) => ({
+            ...old,
+            sessions: [
+              ...old.sessions.filter((s) => s.id !== session.id),
+              session,
+            ],
+          })),
+        setGoal: (goal) => setData((old) => ({ ...old, goal })),
+      }}
+    >
+      {children}
+    </Context.Provider>
+  );
+}

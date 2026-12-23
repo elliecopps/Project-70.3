@@ -1,3 +1,5 @@
+import { supabase } from "../../src/lib/supabase";
+import { PersonalToday } from "../../src/features/planner/PlannerScreens";
 import { StyleSheet, Text, View } from "react-native";
 import { useTrainingSessions } from "../../src/app-state/useTrainingSessions";
 import { Body, Card, Screen } from "../../src/components/ui/Screen";
@@ -8,7 +10,7 @@ const raceDate = Date.UTC(2027, 5, 13);
 const demoDate = Date.UTC(2026, 11, 30);
 const daysUntilRace = Math.ceil((raceDate - demoDate) / 86_400_000);
 
-export default function Today() {
+function DemoToday() {
   const sessions = useTrainingSessions();
   const next = [...sessions].sort((a, b) =>
     `${a.scheduledAt.date}T${a.scheduledAt.time}`.localeCompare(
@@ -124,3 +126,7 @@ const styles = StyleSheet.create({
   fill: { height: 8, borderRadius: 6 },
   fine: { fontSize: 12, color: palette.muted, lineHeight: 17 },
 });
+
+export default function Today() {
+  return supabase ? <PersonalToday /> : <DemoToday />;
+}
