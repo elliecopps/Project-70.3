@@ -1,6 +1,6 @@
 # Bring your own plan
 
-Ask ChatGPT to convert your plan to the JSON below, using your dates, IANA timezone and workout instructions. Review its output carefully: the app validates structure, not training safety. Each import adds workouts; it does not replace an earlier plan. The Calendar preview shows every step and requires confirmation. Maximum 366 workouts per import, 100 steps per workout and 1 MB text.
+Ask ChatGPT to convert your plan to the JSON below, using your dates, IANA timezone and workout instructions. Review its output carefully: the app validates structure, not training safety. Each distinct import adds workouts; it does not replace an earlier plan. Retrying the identical plan name and JSON returns the existing plan without adding workouts or overwriting edits. The Calendar preview shows every step and requires confirmation. Maximum 366 workouts per import, 100 steps per workout and 1 MB text.
 
 ```json
 {

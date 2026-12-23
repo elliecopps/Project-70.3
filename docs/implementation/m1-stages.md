@@ -29,3 +29,22 @@ Workouts can be edited using typed JSON steps, skipped/restored, and moved back 
 Review: log an activity with no distance and verify Progress shows “Distance unknown”. Attempt a second completion of the same workout; it must be rejected. Delete an erroneous record only after confirmation and verify totals change. Move a workout, undo it, refresh and verify the restored date. Test as a different athlete. These flows require all migrations and a working backend. Native and live two-account app verification remain required before production use.
 
 Stage 3 validation: all 14 application tests in 8 suites pass. Lint, strict typecheck, formatting, web export and high-severity dependency audit gate pass. New SQL assertions are checked by the stage's CI job. Stage 1 and stage 2 CI application/database jobs are all green.
+
+## Stage 4 — setup safeguards and private drafts
+
+Incomplete backend configuration now shows a setup error instead of the demo. Saved writes invalidate older refresh requests so a stale response cannot replace confirmed local state. Activity entry supports explicit save/restore/discard of a private draft: native drafts use encrypted device credential storage; web drafts use account-scoped tab-session storage. No draft is automatically submitted. After a successful activity write its draft is cleared; a cleanup failure is disclosed and repeat recording is disabled. This supersedes stage 3's open-form-only draft limitation. Native storage behavior still needs a device check.
+
+### Owner setup without Docker
+
+1. Review/merge PRs in order, retargeting each child PR to `main` after its parent merges.
+2. Create a Supabase project. Apply the committed migration SQL files in filename order using Supabase's SQL editor, or link the Supabase CLI and deploy migrations. Do not execute test fixture SQL against a production project.
+3. Disable public signups. Create two synthetic confirmed accounts in the Auth administrator UI and use its supported password/invitation workflow. Configure email delivery/reset handling before inviting real athletes. In-app self-service registration and password reset are not available yet.
+4. Copy `.env.example` to `.env.local`. Enter the project URL and its public publishable/legacy anon key. Never use the secret/service-role key. Restart Expo after changing configuration.
+5. Run `npm ci`, then `npm start`. Sign in, complete your profile, enter your race goal, and add a workout or import a reviewed plan using `plan-format.md`.
+6. Verify account A's plan persists after signing out/in. Account B must start with a separate profile and empty training records. Log actual minutes without distance, verify unknown-distance labeling, try a failed/offline save and restore a draft, move/undo a workout, and refresh. Use the same backend for web and mobile to check shared persistence.
+
+No Docker is required for this hosted-project path. CI runs the local-stack database tests. Native OS session/draft storage, accessibility with VoiceOver/TalkBack, email delivery and hosted two-account flows need owner/device verification before production use. M2's server-side ChatGPT coaching, proposed-plan approval/versioning and conversation memory are not implemented. Nutrition and advanced predictions remain later milestones; plan JSON is the current way to bring in a plan prepared with ChatGPT.
+
+Stage 4 validation: all 16 application tests in 10 suites pass; lint, strict typecheck, format check, high-severity dependency audit gate and configured web export pass. Chromium mocked-backend renders of sign-in, Today and Calendar are committed under `docs/verification/m1/`. CI database tests for stages 1–3 passed (27 assertions at stage 3). Local Cloud database startup failed extracting PostgreSQL with `no space left on device`; local SQL tests were not executed. Task-downloaded images were cleaned up. No real athlete data or credentials were used for visual verification.
+
+Final retry safeguards: identical plan JSON/name imports return the existing plan without duplicating workouts or overwriting later edits. Actual activities cannot duplicate the same athlete/sport/start timestamp. These require migration 004. Database suite count is now 29 assertions, including identical-import retry behavior.

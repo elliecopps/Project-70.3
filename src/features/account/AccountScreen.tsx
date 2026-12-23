@@ -1,3 +1,4 @@
+import { Modal } from "react-native";
 import { useEffect, useState } from "react";
 import { backend } from "../../lib/supabase";
 import { Body, Card, Screen } from "../../components/ui/Screen";
@@ -82,6 +83,7 @@ export function ProfileScreen({ children }: { children: React.ReactNode }) {
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
   const [editing, setEditing] = useState(false);
+  const [accountOpen, setAccountOpen] = useState(false);
   const userId = session?.user.id;
   useEffect(() => {
     if (!userId) return;
@@ -142,10 +144,30 @@ export function ProfileScreen({ children }: { children: React.ReactNode }) {
   return (
     <>
       {children}
-      <Card>
-        <Action title="Edit athlete profile" onPress={() => setEditing(true)} />
-        <SignOut />
-      </Card>
+      <Action title="Account settings" onPress={() => setAccountOpen(true)} />
+      <Modal
+        visible={accountOpen}
+        onRequestClose={() => setAccountOpen(false)}
+        animationType="slide"
+      >
+        <Screen title="Account settings" demo={false}>
+          <Body>
+            {profile.display_name} · {profile.time_zone}
+          </Body>
+          <Action
+            title="Edit athlete profile"
+            onPress={() => {
+              setAccountOpen(false);
+              setEditing(true);
+            }}
+          />
+          <SignOut />
+          <Action
+            title="Close account settings"
+            onPress={() => setAccountOpen(false)}
+          />
+        </Screen>
+      </Modal>
     </>
   );
 }

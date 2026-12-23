@@ -1,3 +1,5 @@
+import { useAccount } from "../account/AccountProvider";
+import { saveDraft, loadDraft, discardDraft } from "./drafts";
 import { useState } from "react";
 import { Card, Body } from "../../components/ui/Screen";
 import { Field, Action, Notice } from "../../components/ui/Form";
@@ -13,6 +15,7 @@ export function ActivityForm({
   onClose: (saved?: boolean) => void;
 }) {
   const { setActivity } = usePlanner();
+  const { session: account } = useAccount();
   const [sport, setSport] = useState<string>(session?.sport ?? "swim");
   const [started, setStarted] = useState(new Date().toISOString());
   const [zone, setZone] = useState(
@@ -21,8 +24,56 @@ export function ActivityForm({
   const [minutes, setMinutes] = useState("");
   const [meters, setMeters] = useState("");
   const [notes, setNotes] = useState("");
+  const [recorded, setRecorded] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  async function draft(action: "save" | "restore" | "discard") {
+    if (!account) {
+      setMessage("Sign in to use private drafts.");
+      return;
+    }
+    setBusy(true);
+    setMessage("");
+    try {
+      if (action === "save") {
+        await saveDraft(account.user.id, session?.id ?? null, {
+          sport,
+          started,
+          zone,
+          minutes,
+          meters,
+          notes,
+        });
+        setMessage(
+          "Private draft saved on this device. It has not been recorded as an activity.",
+        );
+      }
+      if (action === "restore") {
+        const value = await loadDraft(account.user.id, session?.id ?? null);
+        if (value) {
+          setSport(value.sport);
+          setStarted(value.started);
+          setZone(value.zone);
+          setMinutes(value.minutes);
+          setMeters(value.meters);
+          setNotes(value.notes);
+          setMessage(
+            "Draft restored. Review before saving the actual activity.",
+          );
+        } else setMessage("No saved draft for this workout on this device.");
+      }
+      if (action === "discard") {
+        await discardDraft(account.user.id, session?.id ?? null);
+        setMessage("Saved draft discarded.");
+      }
+    } catch {
+      setMessage(
+        "Draft storage is unavailable. Keep this form open to preserve your inputs.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
   async function save() {
     setBusy(true);
     setMessage("");
@@ -37,6 +88,17 @@ export function ActivityForm({
         notes: notes || null,
       });
       setActivity(await recordActivity(value));
+      setRecorded(true);
+      if (account) {
+        try {
+          await discardDraft(account.user.id, session?.id ?? null);
+        } catch {
+          setMessage(
+            "Activity saved, but its device draft could not be cleared. Discard the draft before entering another activity.",
+          );
+          return;
+        }
+      }
       onClose(true);
     } catch (error) {
       setMessage(
@@ -54,7 +116,8 @@ export function ActivityForm({
     >
       <Body>
         Enter what actually happened. Plan values are not copied into your
-        actuals. Keep this form open to retain an unsaved draft if disconnected.
+        actuals. Save a private device draft before leaving this form if
+        disconnected.
       </Body>
       <Field
         label="Activity sport"
@@ -89,13 +152,28 @@ export function ActivityForm({
         multiline
       />
       <Action
-        title="Save actual activity"
+        title={recorded ? "Activity recorded" : "Save actual activity"}
         onPress={() => void save()}
-        disabled={busy}
+        disabled={busy || recorded}
       />
       <Action
         title="Cancel activity entry"
         onPress={() => onClose(false)}
+        disabled={busy}
+      />
+      <Action
+        title="Save private draft"
+        onPress={() => void draft("save")}
+        disabled={busy}
+      />
+      <Action
+        title="Restore private draft"
+        onPress={() => void draft("restore")}
+        disabled={busy}
+      />
+      <Action
+        title="Discard saved draft"
+        onPress={() => void draft("discard")}
         disabled={busy}
       />
       <Notice>{message}</Notice>
