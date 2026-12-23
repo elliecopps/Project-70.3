@@ -1,5 +1,42 @@
 import { Stack } from "expo-router";
-
+import {
+  AccountProvider,
+  useAccount,
+} from "../src/features/account/AccountProvider";
+import {
+  ProfileScreen,
+  SignInScreen,
+} from "../src/features/account/AccountScreen";
+import { supabase } from "../src/lib/supabase";
+import { Screen, Body } from "../src/components/ui/Screen";
+import { Action } from "../src/components/ui/Form";
 export default function RootLayout() {
-  return <Stack screenOptions={{ headerShown: false }} />;
+  return (
+    <AccountProvider>
+      <Gate />
+    </AccountProvider>
+  );
+}
+function Gate() {
+  const { session, loading, error, retry } = useAccount();
+  if (!supabase) return <Stack screenOptions={{ headerShown: false }} />;
+  if (loading)
+    return (
+      <Screen title="Opening your training" demo={false}>
+        <Body>Restoring your account…</Body>
+      </Screen>
+    );
+  if (error)
+    return (
+      <Screen title="Account unavailable" demo={false}>
+        <Body>Could not restore your account.</Body>
+        <Action title="Retry" onPress={retry} />
+      </Screen>
+    );
+  if (!session) return <SignInScreen />;
+  return (
+    <ProfileScreen key={session.user.id}>
+      <Stack screenOptions={{ headerShown: false }} />
+    </ProfileScreen>
+  );
 }

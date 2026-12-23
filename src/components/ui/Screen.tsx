@@ -4,13 +4,15 @@ import { palette } from "./palette";
 export function Screen({
   title,
   children,
+  demo = true,
 }: {
   title: string;
+  demo?: boolean;
   children: ReactNode;
 }) {
   return (
     <ScrollView style={styles.page} contentContainerStyle={styles.body}>
-      <Text style={styles.demo}>FABRICATED DEMO · LOCAL ONLY</Text>
+      {demo && <Text style={styles.demo}>FABRICATED DEMO · LOCAL ONLY</Text>}
       <Text style={styles.title}>{title}</Text>
       {children}
     </ScrollView>
