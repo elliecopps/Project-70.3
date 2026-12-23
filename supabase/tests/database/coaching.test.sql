@@ -30,7 +30,7 @@ select throws_ok(
 );
 select throws_ok(
   $$insert into public.coaching_messages (user_id, conversation_id, role, content, in_reply_to_message_id) values ('22000000-0000-4000-8000-000000000002', '33000000-0000-4000-8000-000000000003', 'user', 'Try another account', null)$$,
-  '42501', null, 'athlete B cannot write in athlete A conversation'
+  '23503', null, 'owner foreign key blocks athlete B from athlete A conversation'
 );
 select set_config('request.jwt.claim.sub', '11000000-0000-4000-8000-000000000001', true);
 select throws_ok(
