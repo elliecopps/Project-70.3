@@ -26,6 +26,20 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run db:start
-      - run: npm run db:test
+      - name: Run database tests
+        shell: bash
+        run: |
+          set +e
+          npm run db:test 2>&1 | tee "$RUNNER_TEMP/db-test.log"
+          test_status=${PIPESTATUS[0]}
+          if (( test_status != 0 )); then
+            {
+              printf '%s\n' '### Supabase database test output'
+              printf '%s\n' '```text'
+              tail -n 100 "$RUNNER_TEMP/db-test.log"
+              printf '%s\n' '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+          exit "$test_status"
       - if: always()
         run: npm run db:stop
