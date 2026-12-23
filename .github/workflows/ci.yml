@@ -16,3 +16,35 @@ jobs:
       - run: npm test
       - run: npx expo export --platform web
       - run: npm audit --audit-level=high
+  database:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci
+      - run: npm run db:start
+      - name: Run database tests
+        shell: bash
+        run: |
+          set +e
+          npm run db:test 2>&1 | tee "$RUNNER_TEMP/db-test.log"
+          test_status=${PIPESTATUS[0]}
+          if (( test_status != 0 )); then
+            details=$(tail -n 40 "$RUNNER_TEMP/db-test.log" | tr '\r\n' '  ')
+            details=${details//'%'/'%25'}
+            details=${details//$'\r'/'%0D'}
+            details=${details//$'\n'/'%0A'}
+            printf '::error file=supabase/tests/database/rls.test.sql,title=Supabase pgTAP failure::%s\n' "$details"
+            {
+              printf '%s\n' '### Supabase database test output'
+              printf '%s\n' '```text'
+              tail -n 100 "$RUNNER_TEMP/db-test.log"
+              printf '%s\n' '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+          exit "$test_status"
+      - if: always()
+        run: npm run db:stop

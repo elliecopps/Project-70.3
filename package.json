@@ -41,7 +41,10 @@
     "format:check": "prettier --check .",
     "format": "prettier --write .",
     "typecheck": "tsc --noEmit",
-    "test": "jest --runInBand"
+    "test": "jest --runInBand",
+    "db:start": "npx --yes supabase@3.8.0 start",
+    "db:test": "npx --yes supabase@3.8.0 test db",
+    "db:stop": "npx --yes supabase@3.8.0 stop"
   },
   "private": true,
   "overrides": {

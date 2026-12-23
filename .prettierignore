@@ -4,3 +4,6 @@ docs/ARCHITECTURE.md
 docs/PRODUCT.md
 docs/ROADMAP.md
 docs/ENGINEERING_STANDARDS.md
+
+supabase/config.toml
+supabase/**/*.sql
