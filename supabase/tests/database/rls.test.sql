@@ -19,7 +19,7 @@ select is((select count(*) from public.athlete_profiles), 1::bigint, 'athlete A 
 select is((select count(*) from public.athlete_profiles where user_id = '20000000-0000-0000-0000-000000000002'), 0::bigint, 'athlete A cannot read athlete B profile');
 select throws_ok(
   $$insert into public.athlete_profiles (user_id, display_name) values ('20000000-0000-0000-0000-000000000002', 'Impersonated')$$,
-  '42501', 'athlete A cannot create a profile for athlete B'
+  '42501', null, 'athlete A cannot create a profile for athlete B'
 );
 
 insert into public.training_plans (id, user_id, name, status)
@@ -43,19 +43,19 @@ select is((select count(*) from public.planned_sessions), 1::bigint, 'athlete B 
 select is((select count(*) from public.completed_activities), 0::bigint, 'athlete B cannot read athlete A activity');
 select throws_ok(
   $$insert into public.planned_sessions (user_id, sport, title, scheduled_date, time_zone) values ('10000000-0000-0000-0000-000000000001', 'run', 'Impersonated', '2027-01-07', 'UTC')$$,
-  '42501', 'athlete B cannot create a planned session for athlete A'
+  '42501', null, 'athlete B cannot create a planned session for athlete A'
 );
 select throws_ok(
   $$insert into public.completed_activities (user_id, sport, started_at, time_zone, elapsed_seconds) values ('10000000-0000-0000-0000-000000000001', 'run', now(), 'UTC', 1800)$$,
-  '42501', 'athlete B cannot log an activity for athlete A'
+  '42501', null, 'athlete B cannot log an activity for athlete A'
 );
 select throws_ok(
   $$select public.reschedule_planned_session('40000000-0000-0000-0000-000000000004', '2027-01-08', '09:00', 'UTC')$$,
-  'P0002', 'athlete B cannot reschedule athlete A session'
+  'P0002', null, 'athlete B cannot reschedule athlete A session'
 );
 select throws_ok(
   $$update public.planned_sessions set scheduled_date = '2027-01-08' where id = '40000000-0000-0000-0000-000000000004'$$,
-  '42501', 'athletes cannot bypass the reschedule audit'
+  '42501', null, 'athletes cannot bypass the reschedule audit'
 );
 
 select set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000001', true);
@@ -63,11 +63,11 @@ select is((select (public.reschedule_planned_session('40000000-0000-0000-0000-00
 select is((select count(*) from public.planned_session_changes), 1::bigint, 'owner reschedule writes an audit record');
 select throws_ok(
   $$update public.completed_activities set notes = 'changed after completion' where id = '50000000-0000-0000-0000-000000000005'$$,
-  '42501', 'completed activities cannot be edited'
+  '42501', null, 'completed activities cannot be edited'
 );
 select throws_ok(
   $$insert into public.planned_session_changes (user_id, planned_session_id, previous_date, previous_time_zone, new_date, new_time_zone) values ('10000000-0000-0000-0000-000000000001', '40000000-0000-0000-0000-000000000004', '2027-01-05', 'UTC', '2027-01-09', 'UTC')$$,
-  '42501', 'athletes cannot forge schedule history directly'
+  '42501', null, 'athletes cannot forge schedule history directly'
 );
 
 select * from finish();
