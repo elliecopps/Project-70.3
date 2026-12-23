@@ -8,14 +8,21 @@ import {
   useState,
 } from "react";
 import { Goal, SessionRow } from "./schema";
+import { Activity, loadActivities } from "./activities";
 import { loadPlanner } from "./repository";
-type Data = { sessions: SessionRow[]; goal: Goal | null };
+type Data = {
+  sessions: SessionRow[];
+  goal: Goal | null;
+  activities: Activity[];
+};
 type Planner = Data & {
   loading: boolean;
   error: string;
   reload: () => Promise<void>;
   setSession: (session: SessionRow) => void;
   setGoal: (goal: Goal) => void;
+  setActivity: (activity: Activity) => void;
+  removeActivity: (id: string) => void;
 };
 const Context = createContext<Planner | null>(null);
 export function usePlanner() {
@@ -24,15 +31,20 @@ export function usePlanner() {
   return value;
 }
 export function PlannerProvider({ children }: { children: ReactNode }) {
-  const [data, setData] = useState<Data>({ sessions: [], goal: null });
+  const [data, setData] = useState<Data>({
+    sessions: [],
+    goal: null,
+    activities: [],
+  });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const alive = useRef(false);
   const generation = useRef(0);
   const fetchData = useCallback(() => {
     const request = ++generation.current;
-    return loadPlanner()
-      .then((next) => {
+    return Promise.all([loadPlanner(), loadActivities()])
+      .then(([planner, activities]) => {
+        const next = { ...planner, activities };
         if (alive.current && request === generation.current) setData(next);
       })
       .catch(() => {
@@ -69,6 +81,19 @@ export function PlannerProvider({ children }: { children: ReactNode }) {
             sessions: [
               ...old.sessions.filter((s) => s.id !== session.id),
               session,
+            ],
+          })),
+        removeActivity: (id) =>
+          setData((old) => ({
+            ...old,
+            activities: old.activities.filter((a) => a.id !== id),
+          })),
+        setActivity: (activity) =>
+          setData((old) => ({
+            ...old,
+            activities: [
+              ...old.activities.filter((a) => a.id !== activity.id),
+              activity,
             ],
           })),
         setGoal: (goal) => setData((old) => ({ ...old, goal })),

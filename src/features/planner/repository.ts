@@ -103,3 +103,32 @@ export async function moveWorkout(
   if (error) throw error;
   return sessionRowSchema.parse(data);
 }
+
+export async function editWorkout(
+  session: SessionRow,
+  title: string,
+  steps: unknown,
+  status: "planned" | "skipped",
+) {
+  const { stepsSchema } = await import("./schema");
+  const input = {
+    title: workoutInputSchema.shape.title.parse(title),
+    workout_steps: stepsSchema.parse(steps),
+    status,
+  };
+  const { data, error } = await backend()
+    .from("planned_sessions")
+    .update(input)
+    .eq("id", session.id)
+    .select()
+    .single();
+  if (error) throw error;
+  return sessionRowSchema.parse(data);
+}
+export async function undoMove(sessionId: string) {
+  const { data, error } = await backend().rpc("undo_session_move", {
+    p_session_id: sessionId,
+  });
+  if (error) throw error;
+  return sessionRowSchema.parse(data);
+}

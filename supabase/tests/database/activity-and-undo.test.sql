@@ -1,0 +1,17 @@
+begin;
+select plan(6);
+insert into auth.users(id,email) values ('a0000000-0000-0000-0000-000000000001','undo-a@example.test'),('b0000000-0000-0000-0000-000000000002','undo-b@example.test');
+set local role authenticated;
+select set_config('request.jwt.claim.sub','a0000000-0000-0000-0000-000000000001',true);
+insert into public.planned_sessions(id,user_id,title,sport,scheduled_date,time_zone) values('c0000000-0000-0000-0000-000000000003','a0000000-0000-0000-0000-000000000001','Easy swim','swim','2027-01-05','UTC');
+select public.reschedule_planned_session('c0000000-0000-0000-0000-000000000003','2027-01-06','09:00','UTC');
+select is((public.undo_session_move('c0000000-0000-0000-0000-000000000003')).scheduled_date,'2027-01-05'::date,'undo restores prior civil date');
+select is((select count(*) from public.planned_session_changes),2::bigint,'undo preserves both changes');
+insert into public.completed_activities(user_id,planned_session_id,sport,started_at,time_zone,elapsed_seconds) values('a0000000-0000-0000-0000-000000000001','c0000000-0000-0000-0000-000000000003','swim','2027-01-05T09:00:00Z','UTC',1200);
+select throws_ok($$insert into public.completed_activities(user_id,planned_session_id,sport,started_at,time_zone,elapsed_seconds) values('a0000000-0000-0000-0000-000000000001','c0000000-0000-0000-0000-000000000003','swim','2027-01-05T09:00:00Z','UTC',1200)$$,'23505',null,'same workout cannot be completed twice');
+select is((select distance_meters from public.completed_activities limit 1),null::numeric,'unknown distance stays unknown');
+select set_config('request.jwt.claim.sub','b0000000-0000-0000-0000-000000000002',true);
+select throws_ok($$select public.undo_session_move('c0000000-0000-0000-0000-000000000003')$$,'P0002',null,'another athlete cannot undo a move');
+select is((select count(*) from public.completed_activities),0::bigint,'other athlete cannot read completion');
+select * from finish();
+rollback;

@@ -2,6 +2,10 @@ import { fireEvent, render, screen } from "@testing-library/react-native";
 import { PlannerProvider } from "./PlannerProvider";
 import { PersonalCalendar, PersonalToday } from "./PlannerScreens";
 import { todayInZone } from "./schema";
+jest.mock("./activities", () => ({
+  ...jest.requireActual("./activities"),
+  loadActivities: () => Promise.resolve([]),
+}));
 const mockLoad = jest.fn();
 const mockMove = jest.fn();
 jest.mock("./repository", () => ({
