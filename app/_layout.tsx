@@ -1,3 +1,4 @@
+import { PlannerProvider } from "../src/features/planner/PlannerProvider";
 import { Stack } from "expo-router";
 import {
   AccountProvider,
@@ -36,7 +37,9 @@ function Gate() {
   if (!session) return <SignInScreen />;
   return (
     <ProfileScreen key={session.user.id}>
-      <Stack screenOptions={{ headerShown: false }} />
+      <PlannerProvider>
+        <Stack screenOptions={{ headerShown: false }} />
+      </PlannerProvider>
     </ProfileScreen>
   );
 }

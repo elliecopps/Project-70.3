@@ -12,8 +12,10 @@ const sportColor = {
 export function WorkoutCard({
   session,
   action,
+  demo = true,
 }: {
   session: PlannedSession;
+  demo?: boolean;
   action?: { label: string; onPress: () => void };
 }) {
   const [expanded, setExpanded] = useState(false);
@@ -27,7 +29,8 @@ export function WorkoutCard({
           <Text style={styles.title}>{session.title}</Text>
           <Text style={styles.meta}>{session.summary}</Text>
           <Text style={styles.meta}>
-            {session.scheduledAt.time} · Planned demo session
+            {session.scheduledAt.time} ·{" "}
+            {demo ? "Planned demo session" : "Scheduled workout"}
           </Text>
         </View>
       </View>

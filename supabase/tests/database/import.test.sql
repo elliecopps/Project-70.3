@@ -1,0 +1,13 @@
+begin;
+select plan(5);
+insert into auth.users (id, email) values ('80000000-0000-0000-0000-000000000008', 'import-a@example.test'), ('90000000-0000-0000-0000-000000000009', 'import-b@example.test');
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '80000000-0000-0000-0000-000000000008', true);
+select lives_ok($$select public.import_training_plan('My plan', '[{"title":"Easy swim","sport":"swim","scheduled_date":"2027-01-05","scheduled_time":"07:00","time_zone":"UTC","workout_steps":[]}]')$$, 'owner can import a plan');
+select is((select count(*) from public.planned_sessions), 1::bigint, 'plan workouts persist');
+select throws_ok($$select public.import_training_plan('Invalid plan', '[{"title":"Bad sport","sport":"unknown","scheduled_date":"2027-01-05","time_zone":"UTC","workout_steps":[]}]')$$, '23514', null, 'invalid workout rejects entire import');
+select is((select count(*) from public.training_plans), 1::bigint, 'failed import does not leave an empty plan');
+select set_config('request.jwt.claim.sub', '90000000-0000-0000-0000-000000000009', true);
+select is((select count(*) from public.training_plans), 0::bigint, 'other athlete cannot read imported plan');
+select * from finish();
+rollback;
