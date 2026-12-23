@@ -1,5 +1,8 @@
 project_id = "project-70-3"
 
+[functions.coach]
+verify_jwt = true
+
 [api]
 enabled = true
 port = 54321
