@@ -29,3 +29,7 @@ Run `npm start` and check Today and Calendar on a narrow iOS or Android simulato
 ## Local Supabase database checks
 
 M1 migrations and two-athlete RLS tests use the local Supabase stack. Start Docker, then run `npm run db:start` and `npm run db:test`. Run `npm run db:stop` when finished. These commands use the pinned Supabase CLI 3.8.0 through `npx`; they do not need a hosted project or production credentials. The current M1 slice defines the database boundary only. App authentication and persistence are added in follow-up slices.
+
+## M1 personal training implementation
+
+Review the stacked M1 stages in order: authentication/onboarding, personal plan/calendar persistence, activity tracking/reschedule undo, and setup/draft/visual verification. See [stage summaries and hosted setup without Docker](docs/implementation/m1-stages.md), [bring-your-own-plan JSON format](docs/implementation/plan-format.md), and [visual verification and limitations](docs/verification/m1/README.md). Leave backend configuration empty for the labeled M0 demo; configure a Supabase project to use personal data. Server-side ChatGPT coaching and conversation memory remain M2; Nutrition and advanced predictions remain later milestones.

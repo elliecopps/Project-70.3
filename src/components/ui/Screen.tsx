@@ -11,7 +11,11 @@ export function Screen({
   children: ReactNode;
 }) {
   return (
-    <ScrollView style={styles.page} contentContainerStyle={styles.body}>
+    <ScrollView
+      keyboardShouldPersistTaps="handled"
+      style={styles.page}
+      contentContainerStyle={styles.body}
+    >
       {demo && <Text style={styles.demo}>FABRICATED DEMO · LOCAL ONLY</Text>}
       <Text style={styles.title}>{title}</Text>
       {children}

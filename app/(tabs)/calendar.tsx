@@ -1,3 +1,5 @@
+import { supabase } from "../../src/lib/supabase";
+import { PersonalCalendar } from "../../src/features/planner/PlannerScreens";
 import { useMemo, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useTrainingSessions } from "../../src/app-state/useTrainingSessions";
@@ -14,7 +16,7 @@ import {
 
 const startDate: LocalDate = "2026-12-28";
 
-export default function Calendar() {
+function DemoCalendar() {
   const sessions = useTrainingSessions();
   const dates = useMemo(() => weekDates(startDate), []);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -236,3 +238,7 @@ const styles = StyleSheet.create({
   fine: { fontSize: 12, color: palette.muted, lineHeight: 17 },
   details: { gap: 8 },
 });
+
+export default function Calendar() {
+  return supabase ? <PersonalCalendar /> : <DemoCalendar />;
+}

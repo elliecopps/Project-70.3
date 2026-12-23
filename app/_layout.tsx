@@ -1,3 +1,4 @@
+import { PlannerProvider } from "../src/features/planner/PlannerProvider";
 import { Stack } from "expo-router";
 import {
   AccountProvider,
@@ -7,7 +8,7 @@ import {
   ProfileScreen,
   SignInScreen,
 } from "../src/features/account/AccountScreen";
-import { supabase } from "../src/lib/supabase";
+import { supabase, backendConfig } from "../src/lib/supabase";
 import { Screen, Body } from "../src/components/ui/Screen";
 import { Action } from "../src/components/ui/Form";
 export default function RootLayout() {
@@ -19,6 +20,16 @@ export default function RootLayout() {
 }
 function Gate() {
   const { session, loading, error, retry } = useAccount();
+  if (backendConfig.mode === "invalid")
+    return (
+      <Screen title="Backend setup incomplete" demo={false}>
+        <Body>
+          Set both EXPO_PUBLIC_SUPABASE_URL and
+          EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY using .env.example, then restart
+          Expo. Use HTTPS for a hosted project.
+        </Body>
+      </Screen>
+    );
   if (!supabase) return <Stack screenOptions={{ headerShown: false }} />;
   if (loading)
     return (
@@ -36,7 +47,9 @@ function Gate() {
   if (!session) return <SignInScreen />;
   return (
     <ProfileScreen key={session.user.id}>
-      <Stack screenOptions={{ headerShown: false }} />
+      <PlannerProvider>
+        <Stack screenOptions={{ headerShown: false }} />
+      </PlannerProvider>
     </ProfileScreen>
   );
 }
