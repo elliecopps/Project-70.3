@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { ReactNode, useEffect, useState } from "react";
 import { Text, View } from "react-native";
 import { Action, Field, Notice } from "../../components/ui/Form";
 import { Body, Card, Screen } from "../../components/ui/Screen";
@@ -47,7 +47,7 @@ const sourceLabels: Record<string, string> = {
   completed_activities: "recorded activity",
 };
 
-export function CoachScreen() {
+export function CoachScreen({ weeklyReview }: { weeklyReview?: ReactNode }) {
   const [consented, setConsented] = useState<boolean | undefined>(undefined);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -228,6 +228,7 @@ export function CoachScreen() {
 
   return (
     <Screen title="Coach" demo={false}>
+      {weeklyReview}
       {loading ? <Body>Loading your coaching settings…</Body> : null}
       {!loading && consented === false ? (
         <Card title="Private coaching, with your consent">

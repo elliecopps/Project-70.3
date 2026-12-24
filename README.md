@@ -12,6 +12,8 @@ Development proceeds through reviewable milestones. M1 adds onboarding, authenti
 
 ## Setup
 
+Use the [private pilot setup guide](docs/implementation/pilot-setup.md) for the public app connection, server secrets and recovery review smoke test.
+
 Use Node 24 and npm. Run `npm ci`, configure `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` from `.env.example`, then run `npm start`. Open the app in a supported Expo client, iOS or Android simulator, or run `npm run web`. Live Coach replies also require the server-side OpenAI secret described in [M2 setup](docs/implementation/m2-stages.md); never put that secret in the app environment.
 
 ## Quality checks

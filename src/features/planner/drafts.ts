@@ -8,6 +8,8 @@ export const draftSchema = z.object({
   minutes: z.string().max(30),
   meters: z.string().max(30),
   notes: z.string().max(2000),
+  fatigue: z.enum(["usual", "unusually_tired"]).nullable().optional(),
+  paceTarget: z.enum(["met", "missed", "no_target"]).nullable().optional(),
 });
 export type ActivityDraft = z.infer<typeof draftSchema>;
 function key(userId: string, sessionId: string | null) {
