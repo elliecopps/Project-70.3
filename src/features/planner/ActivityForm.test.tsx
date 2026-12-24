@@ -19,6 +19,10 @@ it("keeps an offline draft and never copies plan values into actuals", async () 
     "20",
   );
   await fireEvent.press(
+    screen.getByRole("button", { name: "Unusually tired" }),
+  );
+  await fireEvent.press(screen.getByRole("button", { name: "No pace target" }));
+  await fireEvent.press(
     screen.getByRole("button", { name: "Save actual activity" }),
   );
   expect(close).not.toHaveBeenCalled();
@@ -26,7 +30,12 @@ it("keeps an offline draft and never copies plan values into actuals", async () 
     "20",
   );
   expect(mockRecord).toHaveBeenCalledWith(
-    expect.objectContaining({ elapsed_seconds: 1200, distance_meters: null }),
+    expect.objectContaining({
+      elapsed_seconds: 1200,
+      distance_meters: null,
+      reported_fatigue: "unusually_tired",
+      reported_pace_target: "no_target",
+    }),
   );
   mockRecord.mockResolvedValueOnce({ id: "saved" });
   await fireEvent.press(

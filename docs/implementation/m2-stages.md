@@ -20,6 +20,14 @@ An initial server-side quota allows 30 requests per athlete per UTC day. `COACH_
 
 No API key is committed or required by CI. Edge request validation and persistence boundaries are tested with injected dependencies; database tests cover consent, conversation/context isolation, and client inability to write assistant replies. Live OpenAI behavior requires the owner's provider account and secret and is not claimed by mocked tests.
 
-## M2b — personalized, versioned plan proposals (not in M2a)
+## M2b — weekly recovery review and explicit plan approval
+
+Activity logs can include optional athlete reports about fatigue and pace targets. The Coach tab reviews the current and previous calendar weeks in the profile timezone. Two distinct reports of unusual fatigue or missed pace targets in a week prompt a recovery check-in. That count is a product rule for starting a conversation. It does not estimate fitness, diagnose overtraining, or imply that an unlogged workout was missed.
+
+The initial recovery option drafts a single skip on a future, uncompleted workout the athlete selects from an active plan. The athlete can see the saved source session and proposed change before approving or rejecting. Approval applies the change atomically, keeps the session identifier and history, advances that plan's version, and records before and after states. If the source workout changed, approval fails and the athlete can reject and start over. Rejection preserves the reason, shows it in subsequent reviews and filters rejected sessions from the current draft options. The local check-in and approval flow require no provider key.
+
+See the [private pilot setup](pilot-setup.md) for credentials and a late-week smoke test. The current draft rule offers a bounded recovery option. It cannot author a full week, prescribe new run workouts, infer interval pace from session averages, or pick a scientifically optimal change from incomplete feedback.
+
+### Remaining personalized plan authoring
 
 Build on the athlete's active plan and current training state. A proposal must preserve progression and history, account for completed/missed sessions and context, explain changes and their sources, and ask about missing critical inputs. The athlete can revise, approve, or reject it. Approval must apply the complete proposal atomically as a new plan version; an unapproved proposal cannot mutate the calendar. Add regression tests starting from a later plan week and multi-account privacy tests before enabling this workflow.

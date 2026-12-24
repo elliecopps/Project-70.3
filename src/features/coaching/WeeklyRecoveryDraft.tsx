@@ -1,0 +1,260 @@
+import { useEffect, useState } from "react";
+import { Action, Field, Notice } from "../../components/ui/Form";
+import { Body, Card } from "../../components/ui/Screen";
+import { useAccount } from "../account/AccountProvider";
+import { usePlanner } from "../planner/PlannerProvider";
+import { mondayOf, shiftDate, todayInZone } from "../planner/schema";
+import {
+  draftRecoveryProposal,
+  loadWeeklyReviewContext,
+} from "./planProposals";
+import { buildWeeklyReview, WeeklyReviewWeek } from "./weeklyReview";
+
+type ReviewContext = Awaited<ReturnType<typeof loadWeeklyReviewContext>>;
+
+export function WeeklyRecoveryDraft({
+  previousReason,
+  rejectedSessionIds,
+  hasPendingProposal,
+  onDraft,
+}: {
+  previousReason?: string | null;
+  rejectedSessionIds: readonly string[];
+  hasPendingProposal: boolean;
+  onDraft: () => void;
+}) {
+  const { session } = useAccount();
+  const {
+    activities,
+    sessions,
+    loading: trainingLoading,
+    error: trainingError,
+  } = usePlanner();
+  const [review, setReview] = useState<ReviewContext>();
+  const [error, setError] = useState("");
+  const [attempt, setAttempt] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [selectedId, setSelectedId] = useState("");
+  const [recoveryContext, setRecoveryContext] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    void loadWeeklyReviewContext()
+      .then((data) => {
+        if (active) setReview(data);
+      })
+      .catch(() => {
+        if (active)
+          setError(
+            "Could not load your weekly review. Check your connection and retry.",
+          );
+      });
+    return () => {
+      active = false;
+    };
+  }, [attempt]);
+
+  if (!session) return null;
+  const userId = session.user.id;
+
+  if (!review) {
+    return error ? (
+      <>
+        <Notice>{error}</Notice>
+        <Action
+          title="Retry weekly review"
+          onPress={() => {
+            setError("");
+            setAttempt((value) => value + 1);
+          }}
+        />
+      </>
+    ) : (
+      <Body>Loading weekly training context…</Body>
+    );
+  }
+  if (trainingLoading) return <Body>Loading workouts…</Body>;
+  if (trainingError)
+    return <Body>Refresh your training records before preparing a draft.</Body>;
+
+  const { timeZone, candidates } = review;
+  const now = new Date();
+  const today = todayInZone(timeZone, now);
+  const thisWeek = mondayOf(today);
+  const lastWeek = shiftDate(thisWeek, -7);
+  const recorded = activities.flatMap((activity) => {
+    const started = new Date(activity.started_at);
+    return started <= now
+      ? [{ activity, date: todayInZone(timeZone, started) }]
+      : [];
+  });
+  const linkedBySession = new Map(
+    recorded.flatMap(({ activity }) =>
+      activity.planned_session_id
+        ? [[activity.planned_session_id, activity] as const]
+        : [],
+    ),
+  );
+  const analysis = buildWeeklyReview({
+    weeks: [lastWeek, thisWeek].map((weekStart) => {
+      const weekEnd = shiftDate(weekStart, 7);
+      const weekSessions = sessions.filter(
+        ({ scheduled_date }) =>
+          scheduled_date >= weekStart && scheduled_date < weekEnd,
+      );
+      const weekActivities = recorded
+        .filter(({ date }) => date >= weekStart && date < weekEnd)
+        .map(({ activity }) => activity);
+      return {
+        weekStart,
+        asOfDate: today,
+        plannedSessions: weekSessions.map((item) => ({
+          id: item.id,
+          title: item.title,
+          sport: item.sport,
+          scheduledDate: item.scheduled_date,
+          asOfDate: todayInZone(item.time_zone, now),
+        })),
+        outcomes: weekSessions.flatMap<
+          NonNullable<WeeklyReviewWeek["outcomes"]>[number]
+        >((item) => {
+          const actual = linkedBySession.get(item.id);
+          if (actual)
+            return [
+              {
+                plannedSessionId: item.id,
+                status: "completed" as const,
+                activityId: actual.id,
+              },
+            ];
+          return item.status === "skipped"
+            ? [
+                {
+                  plannedSessionId: item.id,
+                  status: "skipped" as const,
+                  reportId: item.id,
+                },
+              ]
+            : [];
+        }),
+        unlinkedActivities: weekActivities.filter(
+          (item) => !item.planned_session_id,
+        ),
+        fatigueReports: weekActivities.map((item) => ({
+          id: item.id,
+          status: item.reported_fatigue ?? null,
+        })),
+        paceTargetOutcomes: weekActivities.map((item) => ({
+          id: item.id,
+          sport: item.sport,
+          outcome: item.reported_pace_target ?? null,
+        })),
+      };
+    }),
+  });
+  const suggested = analysis.signals.filter(
+    ({ kind, evidenceIds }) =>
+      (kind === "repeated_fatigue_report" ||
+        kind === "repeated_pace_target_misses") &&
+      evidenceIds.length >= 2,
+  );
+  const available = candidates.filter(
+    (candidate) =>
+      candidate.scheduled_date > todayInZone(candidate.time_zone, now) &&
+      !rejectedSessionIds.includes(candidate.id) &&
+      !activities.some(
+        ({ planned_session_id }) => planned_session_id === candidate.id,
+      ),
+  );
+  const selected = available.find(({ id }) => id === selectedId);
+
+  async function draft() {
+    if (!selected || hasPendingProposal || suggested.length === 0) return;
+    setBusy(true);
+    setError("");
+    try {
+      await draftRecoveryProposal(
+        userId,
+        selected,
+        suggested
+          .map(({ weekStart, summary }) => `Week of ${weekStart}: ${summary}`)
+          .join(" "),
+        recoveryContext,
+      );
+      setSelectedId("");
+      setRecoveryContext("");
+      onDraft();
+    } catch (cause) {
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : "Could not prepare a recovery draft.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Card title="Training check-in">
+      {analysis.followUpQuestions.slice(0, 3).map((question) => (
+        <Body key={question}>{question}</Body>
+      ))}
+      {suggested.length === 0 ? (
+        <Body>
+          Log optional fatigue and pace feedback with workouts to help the coach
+          spot patterns.
+        </Body>
+      ) : (
+        <>
+          {suggested.map(({ weekStart, kind, summary }) => (
+            <Body key={`${weekStart}-${kind}`}>
+              Week of {weekStart}: {summary}
+            </Body>
+          ))}
+          <Body>
+            One option is extra recovery. If you want to consider it, choose one
+            lower priority workout you can skip.
+          </Body>
+          {previousReason && (
+            <Body>Your last rejection reason: {previousReason}</Body>
+          )}
+          {hasPendingProposal ? (
+            <Body>Review the open proposal before preparing another.</Body>
+          ) : available.length === 0 ? (
+            <Body>
+              No new workout options are available on your active plans in the
+              next seven days.
+            </Body>
+          ) : (
+            <>
+              <Field
+                label="What changed in your recovery or schedule?"
+                value={recoveryContext}
+                onChangeText={setRecoveryContext}
+                maxLength={1000}
+                multiline
+                editable={!busy}
+              />
+              {available.map((candidate) => (
+                <Action
+                  key={candidate.id}
+                  title={`${candidate.title} · ${candidate.scheduled_date} · ${candidate.plan.name}`}
+                  selected={selectedId === candidate.id}
+                  onPress={() => setSelectedId(candidate.id)}
+                  disabled={busy}
+                />
+              ))}
+              <Action
+                title="Draft recovery change"
+                onPress={() => void draft()}
+                disabled={busy || !selected || !recoveryContext.trim()}
+              />
+            </>
+          )}
+        </>
+      )}
+      <Notice>{error}</Notice>
+    </Card>
+  );
+}

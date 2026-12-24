@@ -3,7 +3,11 @@ import { saveDraft, loadDraft, discardDraft } from "./drafts";
 import { useState } from "react";
 import { Card, Body } from "../../components/ui/Screen";
 import { Field, Action, Notice } from "../../components/ui/Form";
-import { activityInputSchema, recordActivity } from "./activities";
+import {
+  ActivityInput,
+  activityInputSchema,
+  recordActivity,
+} from "./activities";
 import { SessionRow } from "./schema";
 import { usePlanner } from "./PlannerProvider";
 import { friendlyError } from "../account/model";
@@ -24,6 +28,10 @@ export function ActivityForm({
   const [minutes, setMinutes] = useState("");
   const [meters, setMeters] = useState("");
   const [notes, setNotes] = useState("");
+  const [fatigue, setFatigue] =
+    useState<ActivityInput["reported_fatigue"]>(null);
+  const [paceTarget, setPaceTarget] =
+    useState<ActivityInput["reported_pace_target"]>(null);
   const [recorded, setRecorded] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -43,6 +51,8 @@ export function ActivityForm({
           minutes,
           meters,
           notes,
+          fatigue,
+          paceTarget,
         });
         setMessage(
           "Private draft saved on this device. It has not been recorded as an activity.",
@@ -57,6 +67,8 @@ export function ActivityForm({
           setMinutes(value.minutes);
           setMeters(value.meters);
           setNotes(value.notes);
+          setFatigue(value.fatigue ?? null);
+          setPaceTarget(value.paceTarget ?? null);
           setMessage(
             "Draft restored. Review before saving the actual activity.",
           );
@@ -86,6 +98,8 @@ export function ActivityForm({
         elapsed_seconds: Number(minutes) * 60,
         distance_meters: meters ? Number(meters) : null,
         notes: notes || null,
+        reported_fatigue: fatigue ?? null,
+        reported_pace_target: paceTarget ?? null,
       });
       setActivity(await recordActivity(value));
       setRecorded(true);
@@ -151,6 +165,50 @@ export function ActivityForm({
         onChangeText={setNotes}
         multiline
       />
+      <Card title="Optional workout feedback">
+        <Body>
+          Your coach can use this feedback in your weekly review. Tap a selected
+          answer again to clear it.
+        </Body>
+        <Body>How tired did you feel?</Body>
+        <Action
+          title="Usual fatigue"
+          selected={fatigue === "usual"}
+          onPress={() => setFatigue(fatigue === "usual" ? null : "usual")}
+          disabled={busy || recorded}
+        />
+        <Action
+          title="Unusually tired"
+          selected={fatigue === "unusually_tired"}
+          onPress={() =>
+            setFatigue(fatigue === "unusually_tired" ? null : "unusually_tired")
+          }
+          disabled={busy || recorded}
+        />
+        <Body>How did you do against your pace target?</Body>
+        <Action
+          title="Met pace target"
+          selected={paceTarget === "met"}
+          onPress={() => setPaceTarget(paceTarget === "met" ? null : "met")}
+          disabled={busy || recorded}
+        />
+        <Action
+          title="Missed pace target"
+          selected={paceTarget === "missed"}
+          onPress={() =>
+            setPaceTarget(paceTarget === "missed" ? null : "missed")
+          }
+          disabled={busy || recorded}
+        />
+        <Action
+          title="No pace target"
+          selected={paceTarget === "no_target"}
+          onPress={() =>
+            setPaceTarget(paceTarget === "no_target" ? null : "no_target")
+          }
+          disabled={busy || recorded}
+        />
+      </Card>
       <Action
         title={recorded ? "Activity recorded" : "Save actual activity"}
         onPress={() => void save()}

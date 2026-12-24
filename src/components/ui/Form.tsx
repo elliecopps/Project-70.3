@@ -21,20 +21,30 @@ export function Action({
   title,
   onPress,
   disabled = false,
+  selected,
 }: {
   title: string;
   onPress: () => void;
   disabled?: boolean;
+  selected?: boolean;
 }) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityState={{ disabled }}
+      accessibilityState={{ disabled, selected }}
       disabled={disabled}
       onPress={onPress}
-      style={[styles.button, disabled && { opacity: 0.5 }]}
+      style={[
+        styles.button,
+        selected === false && styles.unselected,
+        disabled && { opacity: 0.5 },
+      ]}
     >
-      <Text style={styles.buttonText}>{title}</Text>
+      <Text
+        style={[styles.buttonText, selected === false && styles.unselectedText]}
+      >
+        {title}
+      </Text>
     </Pressable>
   );
 }
@@ -66,4 +76,10 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   buttonText: { color: "white", fontWeight: "700", fontSize: 15 },
+  unselected: {
+    backgroundColor: palette.surface,
+    borderWidth: 1,
+    borderColor: palette.forest,
+  },
+  unselectedText: { color: palette.forest },
 });
