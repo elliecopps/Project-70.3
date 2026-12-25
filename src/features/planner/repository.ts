@@ -89,17 +89,29 @@ export async function saveGoal(value: Omit<Goal, "id">, id?: string) {
 export async function moveWorkout(
   session: SessionRow,
   date: string,
-  time: string,
+  time: string | null,
 ) {
-  const input = workoutInputSchema
-    .pick({ date: true, time: true })
+  const input = z
+    .object({
+      date: workoutInputSchema.shape.date,
+      time: z
+        .string()
+        .regex(/^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d([.][0-9]{1,6})?)?$/)
+        .nullable(),
+    })
     .parse({ date, time });
-  const { data, error } = await backend().rpc("reschedule_planned_session", {
-    p_session_id: session.id,
-    p_scheduled_date: input.date,
-    p_scheduled_time: input.time,
-    p_time_zone: session.time_zone,
-  });
+  const { data, error } = await backend().rpc(
+    "reschedule_planned_session_checked",
+    {
+      p_session_id: session.id,
+      p_expected_date: session.scheduled_date,
+      p_expected_time: session.scheduled_time,
+      p_expected_time_zone: session.time_zone,
+      p_scheduled_date: input.date,
+      p_scheduled_time: input.time,
+      p_time_zone: session.time_zone,
+    },
+  );
   if (error) throw error;
   return sessionRowSchema.parse(data);
 }

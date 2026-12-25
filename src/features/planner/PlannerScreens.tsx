@@ -6,17 +6,32 @@ import { ActivityForm } from "./ActivityForm";
 import { GoalForm, WorkoutForm, PlanImportForm } from "./PlannerForms";
 import { useState } from "react";
 import { useRouter } from "expo-router";
-import { View } from "react-native";
+import { Modal, View } from "react-native";
 import { Body, Card, Screen } from "../../components/ui/Screen";
 import { Action, Field, Notice } from "../../components/ui/Form";
 import { WorkoutCard } from "../../components/ui/WorkoutCard";
 import { usePlanner } from "./PlannerProvider";
 import { moveWorkout } from "./repository";
-import { mondayOf, SessionRow, shiftDate, todayInZone } from "./schema";
+import {
+  localDateSchema,
+  localTimeSchema,
+  mondayOf,
+  SessionRow,
+  shiftDate,
+  todayInZone,
+} from "./schema";
 import { LocalDate, LocalTime, PlannedSession } from "../training/model";
 import { friendlyError } from "../account/model";
 import { TodayBrief, TodayGoal, TodayItem } from "./TodayBrief";
 const zone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
+function isStaleSchedule(error: unknown): boolean {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    error.code === "40001"
+  );
+}
 function cardSession(session: SessionRow): PlannedSession {
   return {
     id: session.id,
@@ -202,24 +217,49 @@ export function PersonalCalendar() {
   const { sessions, reload, setSession, loading, error } = usePlanner();
   const [week, setWeek] = useState(mondayOf(todayInZone(zone())));
   const [selected, setSelected] = useState<SessionRow | null>(null);
+  const [editingMove, setEditingMove] = useState(false);
   const [date, setDate] = useState("");
   const [time, setTime] = useState("");
+  const [moveWeek, setMoveWeek] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   async function move() {
-    if (!selected) return;
+    if (!selected || !canMove) return;
     setBusy(true);
     setMessage("");
     try {
-      setSession(await moveWorkout(selected, date, time));
-      setSelected(null);
+      const enteredTime = time.trim();
+      const proposedTime = enteredTime
+        ? enteredTime === selected.scheduled_time?.slice(0, 5)
+          ? selected.scheduled_time
+          : enteredTime
+        : null;
+      const moved = await moveWorkout(selected, date, proposedTime);
+      setSession(moved);
+      setWeek(mondayOf(date));
+      setSelected(moved);
+      setEditingMove(false);
       setMessage("Workout moved and saved.");
     } catch (error) {
-      setMessage(friendlyError(error));
+      setMessage(
+        isStaleSchedule(error)
+          ? "This workout changed since you opened Move. Close this sheet, refresh training, then reopen Move to review the current schedule."
+          : friendlyError(error),
+      );
     } finally {
       setBusy(false);
     }
   }
+  const canMove = Boolean(
+    selected &&
+    localDateSchema.safeParse(date).success &&
+    (!time.trim() || localTimeSchema.safeParse(time.trim()).success) &&
+    (date !== selected.scheduled_date ||
+      (time.trim() || null) !== (selected.scheduled_time?.slice(0, 5) ?? null)),
+  );
+  const conflicts = selected
+    ? sessions.filter((s) => s.id !== selected.id && s.scheduled_date === date)
+    : [];
   return (
     <Screen title="Your calendar" demo={false}>
       <Body>
@@ -231,8 +271,13 @@ export function PersonalCalendar() {
         <Action
           title="Previous week"
           onPress={() => setWeek(shiftDate(week, -7))}
+          disabled={busy}
         />
-        <Action title="Next week" onPress={() => setWeek(shiftDate(week, 7))} />
+        <Action
+          title="Next week"
+          onPress={() => setWeek(shiftDate(week, 7))}
+          disabled={busy}
+        />
       </View>
       {!loading &&
         !error &&
@@ -248,12 +293,18 @@ export function PersonalCalendar() {
                   key={s.id}
                   session={cardSession(s)}
                   demo={false}
+                  scheduledTimeLabel={
+                    s.scheduled_time?.slice(0, 5) ?? "Time open"
+                  }
                   action={{
                     label: "Reschedule workout",
+                    disabled: busy,
                     onPress: () => {
                       setSelected(s);
+                      setEditingMove(true);
                       setDate(s.scheduled_date);
-                      setTime(s.scheduled_time?.slice(0, 5) ?? "07:00");
+                      setTime(s.scheduled_time?.slice(0, 5) ?? "");
+                      setMoveWeek(mondayOf(s.scheduled_date));
                       setMessage("");
                     },
                   }}
@@ -261,41 +312,121 @@ export function PersonalCalendar() {
               ))}
           </Card>
         ))}
-      {selected && (
-        <Card title={`Move ${selected.title}`}>
-          <Field
-            label="New workout date (YYYY-MM-DD)"
-            value={date}
-            onChangeText={setDate}
-          />
-          <Field
-            label="New workout time (HH:MM)"
-            value={time}
-            onChangeText={setTime}
-          />
-          <Body>
-            Timezone: {selected.time_zone}. Confirm to save this change and its
-            history.
-          </Body>
-          <Action
-            title="Confirm move"
-            onPress={() => void move()}
-            disabled={busy}
-          />
-          <Action
-            title="Cancel move"
-            onPress={() => setSelected(null)}
-            disabled={busy}
-          />
-        </Card>
-      )}
+      <Modal
+        visible={Boolean(selected && editingMove)}
+        animationType="slide"
+        onRequestClose={() => {
+          if (!busy) {
+            setEditingMove(false);
+            setMessage("");
+          }
+        }}
+      >
+        {selected && (
+          <View accessibilityViewIsModal style={{ flex: 1 }}>
+            <Screen title={`Move ${selected.title}`} demo={false}>
+              <Card>
+                <Body>
+                  Originally scheduled {selected.scheduled_date} ·{" "}
+                  {selected.scheduled_time?.slice(0, 5) ?? "Time open"} ·{" "}
+                  {selected.time_zone}
+                </Body>
+                <Body>
+                  Choose a destination date. Leave time blank to keep it
+                  untimed.
+                </Body>
+                <View style={{ flexDirection: "row", gap: 12 }}>
+                  <Action
+                    title="Prev week"
+                    accessibilityLabel="Previous destination week"
+                    onPress={() => setMoveWeek(shiftDate(moveWeek, -7))}
+                    disabled={busy}
+                  />
+                  <Action
+                    title="Next week"
+                    accessibilityLabel="Next destination week"
+                    onPress={() => setMoveWeek(shiftDate(moveWeek, 7))}
+                    disabled={busy}
+                  />
+                </View>
+                <View
+                  style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}
+                >
+                  {Array.from({ length: 7 }, (_, i) =>
+                    shiftDate(moveWeek, i),
+                  ).map((day) => (
+                    <Action
+                      key={day}
+                      title={day}
+                      selected={date === day}
+                      onPress={() => setDate(day)}
+                      disabled={busy}
+                    />
+                  ))}
+                </View>
+                <Field
+                  label="New workout date (YYYY-MM-DD)"
+                  value={date}
+                  onChangeText={setDate}
+                  editable={!busy}
+                />
+                <Field
+                  label="New workout time (HH:MM, blank for no set time)"
+                  value={time}
+                  onChangeText={setTime}
+                  editable={!busy}
+                  placeholder="Time open"
+                />
+                <Body>
+                  Proposed: {date || "Choose a date"} ·{" "}
+                  {time.trim() || "Time open"} · {selected.time_zone}
+                </Body>
+                {!localDateSchema.safeParse(date).success && (
+                  <Notice>
+                    Enter a valid destination date in YYYY-MM-DD format.
+                  </Notice>
+                )}
+                {Boolean(time.trim()) &&
+                  !localTimeSchema.safeParse(time.trim()).success && (
+                    <Notice>
+                      Enter a valid time in HH:MM format, or leave it blank.
+                    </Notice>
+                  )}
+                {conflicts.length > 0 && (
+                  <Notice>{`Already scheduled on this date: ${conflicts.map((s) => `${s.title} (${s.scheduled_time?.slice(0, 5) ?? "Time open"})`).join(", ")}. You can still move this workout here.`}</Notice>
+                )}
+                <Body>Confirm to save this change and its move history.</Body>
+                <Action
+                  title="Confirm move"
+                  onPress={() => void move()}
+                  disabled={busy || !canMove}
+                />
+                <Action
+                  title="Cancel move"
+                  onPress={() => {
+                    setEditingMove(false);
+                    setMessage("");
+                  }}
+                  disabled={busy}
+                />
+                {message ? <Notice>{message}</Notice> : null}
+              </Card>
+            </Screen>
+          </View>
+        )}
+      </Modal>
       {selected && (
         <SessionControls
           key={selected.id}
           session={sessions.find((s) => s.id === selected.id) ?? selected}
+          disabled={busy}
+          onSessionChange={(updated) => {
+            setSelected(updated);
+            setWeek(mondayOf(updated.scheduled_date));
+          }}
         />
       )}
-      <Notice>{message}</Notice>
+      {!editingMove && <Notice>{message}</Notice>}
       <WorkoutForm onSaved={setSession} />
       <PlanImportForm onImported={reload} />
     </Screen>

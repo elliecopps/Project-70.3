@@ -6,7 +6,15 @@ import { usePlanner } from "./PlannerProvider";
 import { editWorkout, undoMove } from "./repository";
 import { ActivityForm } from "./ActivityForm";
 import { friendlyError } from "../account/model";
-export function SessionControls({ session }: { session: SessionRow }) {
+export function SessionControls({
+  session,
+  onSessionChange,
+  disabled = false,
+}: {
+  session: SessionRow;
+  onSessionChange?: (session: SessionRow) => void;
+  disabled?: boolean;
+}) {
   const { setSession, activities } = usePlanner();
   const [title, setTitle] = useState(session.title);
   const [steps, setSteps] = useState(
@@ -19,18 +27,18 @@ export function SessionControls({ session }: { session: SessionRow }) {
     setBusy(true);
     setMessage("");
     try {
-      setSession(
-        await editWorkout(
-          session,
-          title,
-          JSON.parse(steps),
-          skip
-            ? session.status === "planned"
-              ? "skipped"
-              : "planned"
-            : session.status,
-        ),
+      const updated = await editWorkout(
+        session,
+        title,
+        JSON.parse(steps),
+        skip
+          ? session.status === "planned"
+            ? "skipped"
+            : "planned"
+          : session.status,
       );
+      setSession(updated);
+      onSessionChange?.(updated);
       setMessage("Workout updated.");
     } catch (error) {
       setMessage(friendlyError(error));
@@ -42,7 +50,9 @@ export function SessionControls({ session }: { session: SessionRow }) {
     setBusy(true);
     setMessage("");
     try {
-      setSession(await undoMove(session.id));
+      const updated = await undoMove(session.id);
+      setSession(updated);
+      onSessionChange?.(updated);
       setMessage(
         "Previous schedule restored. The change is recorded in history.",
       );
@@ -60,17 +70,23 @@ export function SessionControls({ session }: { session: SessionRow }) {
         Edit title and structured steps below. Dates are changed only through
         confirmed rescheduling.
       </Body>
-      <Field label="Edit workout title" value={title} onChangeText={setTitle} />
+      <Field
+        label="Edit workout title"
+        value={title}
+        onChangeText={setTitle}
+        editable={!disabled}
+      />
       <Field
         label="Edit workout steps JSON"
         value={steps}
         onChangeText={setSteps}
         multiline
+        editable={!disabled}
       />
       <Action
         title="Save workout details"
         onPress={() => void save()}
-        disabled={busy}
+        disabled={busy || disabled}
       />
       <Action
         title={
@@ -79,12 +95,12 @@ export function SessionControls({ session }: { session: SessionRow }) {
             : "Restore skipped workout"
         }
         onPress={() => void save(true)}
-        disabled={busy}
+        disabled={busy || disabled}
       />
       <Action
         title="Undo last schedule move"
         onPress={() => void undo()}
-        disabled={busy}
+        disabled={busy || disabled}
       />
       {activities.some((a) => a.planned_session_id === session.id) ? (
         <Body>Actual activity recorded.</Body>
@@ -92,12 +108,13 @@ export function SessionControls({ session }: { session: SessionRow }) {
         <Action
           title="Record actual activity"
           onPress={() => setLogging(true)}
-          disabled={busy}
+          disabled={busy || disabled}
         />
       )}
       {logging && (
         <ActivityForm
           session={session}
+          disabled={disabled}
           onClose={(saved) => {
             setLogging(false);
             setMessage(
