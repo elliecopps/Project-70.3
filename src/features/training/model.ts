@@ -22,6 +22,7 @@ export type PlannedSession = Readonly<{
   sport: Sport;
   title: string;
   summary: string;
+  poolLengthMeters?: number;
   steps: readonly WorkoutStep[];
 }>;
 const initialSessions: readonly PlannedSession[] = [
@@ -31,6 +32,7 @@ const initialSessions: readonly PlannedSession[] = [
     sport: "swim",
     title: "Swim A · easy technique",
     summary: "600 m · 25 m pool",
+    poolLengthMeters: 25,
     steps: [
       {
         id: "warmup",

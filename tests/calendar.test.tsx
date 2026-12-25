@@ -3,6 +3,9 @@ import Calendar from "../app/(tabs)/calendar";
 import Today from "../app/(tabs)/index";
 import { demoSessions, trainingStore } from "../src/features/training/model";
 
+const mockPush = jest.fn();
+jest.mock("expo-router", () => ({ useRouter: () => ({ push: mockPush }) }));
+
 function resetStore() {
   for (const session of demoSessions)
     trainingStore.moveSession(session.id, session.scheduledAt);
@@ -13,16 +16,13 @@ afterEach(() => {
 });
 
 describe("training screen interactions", () => {
-  it("shows typed interval details when a workout is expanded", async () => {
+  it("opens the dedicated workout detail from demo Today", async () => {
     await render(<Today />);
-    await fireEvent.press(
-      screen.getByRole("button", {
-        name: "View workout",
-      }),
-    );
-    expect(screen.getByText("2. Technique")).toBeTruthy();
-    expect(screen.getByText("50 m · 8 repeats · Rest 20 sec")).toBeTruthy();
-    expect(screen.getByText(/loose fist/)).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "View workout" }));
+    expect(mockPush).toHaveBeenCalledWith({
+      pathname: "/workout",
+      params: { id: "demo-swim" },
+    });
   });
 
   it("can cancel a reschedule without changing shared state", async () => {

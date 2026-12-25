@@ -1,8 +1,7 @@
-import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { PlannedSession } from "../../features/training/model";
 import { palette } from "./palette";
-import { Body, Card } from "./Screen";
+import { Card } from "./Screen";
 const sportColor = {
   swim: palette.swim,
   bike: palette.bike,
@@ -14,13 +13,14 @@ export function WorkoutCard({
   action,
   demo = true,
   scheduledTimeLabel,
+  onDetail,
 }: {
   session: PlannedSession;
   demo?: boolean;
   scheduledTimeLabel?: string;
+  onDetail: () => void;
   action?: { label: string; onPress: () => void; disabled?: boolean };
 }) {
-  const [expanded, setExpanded] = useState(false);
   return (
     <Card>
       <View style={styles.row}>
@@ -38,33 +38,12 @@ export function WorkoutCard({
       </View>
       <Pressable
         accessibilityRole="button"
-        accessibilityState={{ expanded }}
-        accessibilityLabel={`${expanded ? "Hide" : "Show"} instructions for ${session.title}`}
-        onPress={() => setExpanded((value) => !value)}
+        accessibilityLabel={`Workout details for ${session.title}`}
+        onPress={onDetail}
         style={styles.button}
       >
-        <Text style={styles.buttonText}>
-          {expanded ? "Hide instructions" : "Workout details"}
-        </Text>
+        <Text style={styles.buttonText}>Workout details</Text>
       </Pressable>
-      {expanded && (
-        <View accessibilityLabel="Workout steps" style={styles.steps}>
-          {session.steps.map((step) => (
-            <View key={step.id} style={styles.step}>
-              <Text style={styles.stepTitle}>
-                {step.label}
-                {step.repeats ? ` · ${step.repeats} rounds` : ""}
-              </Text>
-              <Body>
-                {step.distanceMeters ? `${step.distanceMeters} m` : ""}
-                {step.durationMinutes ? `${step.durationMinutes} min` : ""}
-                {step.restSeconds ? ` · Rest ${step.restSeconds} sec` : ""}
-              </Body>
-              <Body>{step.instruction}</Body>
-            </View>
-          ))}
-        </View>
-      )}
       {action && (
         <Pressable
           accessibilityRole="button"
@@ -87,14 +66,6 @@ const styles = StyleSheet.create({
   meta: { fontSize: 13, color: palette.muted },
   button: { minHeight: 44, justifyContent: "center" },
   buttonText: { color: palette.forest, fontWeight: "700", fontSize: 15 },
-  steps: {
-    borderTopWidth: 1,
-    borderColor: palette.border,
-    paddingTop: 10,
-    gap: 12,
-  },
-  step: { gap: 3 },
-  stepTitle: { fontWeight: "700", color: palette.ink, fontSize: 15 },
   move: { paddingVertical: 10 },
   moveText: { fontWeight: "700", color: palette.forest },
 });

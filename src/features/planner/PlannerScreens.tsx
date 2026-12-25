@@ -65,9 +65,6 @@ export function PersonalToday() {
   const now = new Date();
   const today = todayInZone(zone(), now);
   const [editingGoal, setEditingGoal] = useState(false);
-  const [recordingSession, setRecordingSession] = useState<SessionRow | null>(
-    null,
-  );
   const upcoming = [...sessions]
     .filter(
       (s) =>
@@ -174,23 +171,8 @@ export function PersonalToday() {
             }
             onProgress={() => router.push("/(tabs)/progress" as never)}
             onRefresh={() => void reload()}
-            onRecord={(id) =>
-              setRecordingSession(
-                sessions.find((session) => session.id === id) ?? null,
-              )
-            }
-            recordingId={recordingSession?.id}
-            recordForm={
-              recordingSession ? (
-                <ActivityForm
-                  key={recordingSession.id}
-                  session={recordingSession}
-                  onClose={(saved) => {
-                    setRecordingSession(null);
-                    if (saved) void reload();
-                  }}
-                />
-              ) : null
+            onDetail={(id) =>
+              router.push({ pathname: "/workout", params: { id } })
             }
             goalForm={
               editingGoal ? (
@@ -214,6 +196,7 @@ function formatLocalDate(date: string, includeWeekday = false) {
   });
 }
 export function PersonalCalendar() {
+  const router = useRouter();
   const { sessions, reload, setSession, loading, error } = usePlanner();
   const [week, setWeek] = useState(mondayOf(todayInZone(zone())));
   const [selected, setSelected] = useState<SessionRow | null>(null);
@@ -293,6 +276,9 @@ export function PersonalCalendar() {
                   key={s.id}
                   session={cardSession(s)}
                   demo={false}
+                  onDetail={() =>
+                    router.push({ pathname: "/workout", params: { id: s.id } })
+                  }
                   scheduledTimeLabel={
                     s.scheduled_time?.slice(0, 5) ?? "Time open"
                   }

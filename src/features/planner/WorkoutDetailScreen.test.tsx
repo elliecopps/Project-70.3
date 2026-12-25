@@ -1,0 +1,105 @@
+import { fireEvent, render, screen } from "@testing-library/react-native";
+import WorkoutDetailRoute from "./WorkoutDetailScreen";
+import type { Activity } from "./activities";
+import type { SessionRow } from "./schema";
+
+let mockConnected = false;
+let mockId: string | undefined = "demo-swim";
+let mockActivities: Activity[] = [];
+const mockSession: SessionRow = {
+  id: "40000000-0000-4000-8000-000000000005",
+  title: "Personal ride",
+  sport: "bike",
+  scheduled_date: "2027-01-04",
+  scheduled_time: null,
+  time_zone: "America/Chicago",
+  status: "planned",
+  workout_steps: [
+    {
+      id: "warm",
+      label: "Warm up",
+      instruction: "Easy spin",
+      durationMinutes: 10,
+    },
+    {
+      id: "main",
+      label: "Main set",
+      instruction: "Follow your prescribed effort.",
+      repeats: 3,
+      durationMinutes: 5,
+      restSeconds: 0,
+    },
+  ],
+};
+jest.mock("expo-router", () => ({
+  useLocalSearchParams: () => ({ id: mockId }),
+  useRouter: () => ({
+    canGoBack: () => false,
+    back: jest.fn(),
+    push: jest.fn(),
+    replace: jest.fn(),
+  }),
+}));
+jest.mock("../../lib/supabase", () => ({
+  get supabase() {
+    return mockConnected ? {} : null;
+  },
+}));
+jest.mock("./PlannerProvider", () => ({
+  usePlanner: () => ({
+    sessions: [mockSession],
+    activities: mockActivities,
+    loading: false,
+    error: "",
+    reload: jest.fn(),
+  }),
+}));
+
+it("shows ordered swim blocks, repeats, rest, and lengths from the explicit demo pool", async () => {
+  await render(<WorkoutDetailRoute />);
+  expect(screen.getByRole("header", { name: "1. Warm up" })).toBeTruthy();
+  expect(screen.getByRole("header", { name: "2. Technique" })).toBeTruthy();
+  expect(screen.getByRole("header", { name: "3. Cool down" })).toBeTruthy();
+  expect(screen.getByText("8 × 50 m")).toBeTruthy();
+  expect(screen.getByText("Rest 20 seconds")).toBeTruthy();
+  expect(screen.getByText("2 lengths each · 25 m pool")).toBeTruthy();
+  expect(screen.getByText(/loose fist/)).toBeTruthy();
+});
+
+it("keeps recording recovery open after a linked actual arrives", async () => {
+  mockConnected = true;
+  mockId = mockSession.id;
+  try {
+    const { rerender } = await render(<WorkoutDetailRoute />);
+    expect(screen.getByText("Time open · America/Chicago")).toBeTruthy();
+    expect(screen.getByText("Rest 0 seconds")).toBeTruthy();
+    await fireEvent.press(
+      screen.getByRole("button", { name: "Record activity" }),
+    );
+    await fireEvent.changeText(
+      screen.getByLabelText("Actual elapsed minutes"),
+      "25",
+    );
+    mockActivities = [
+      {
+        id: "50000000-0000-4000-8000-000000000001",
+        planned_session_id: mockSession.id,
+        sport: "bike",
+        started_at: "2027-01-04T12:00:00Z",
+        time_zone: "UTC",
+        elapsed_seconds: 1500,
+        distance_meters: null,
+        notes: null,
+      },
+    ];
+    await rerender(<WorkoutDetailRoute />);
+    expect(screen.getByText("Activity recorded")).toBeTruthy();
+    expect(screen.getByLabelText("Actual elapsed minutes").props.value).toBe(
+      "25",
+    );
+  } finally {
+    mockConnected = false;
+    mockId = "demo-swim";
+    mockActivities = [];
+  }
+});
