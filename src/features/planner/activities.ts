@@ -51,6 +51,29 @@ export async function recordActivity(value: ActivityInput) {
   if (error) throw error;
   return activitySchema.parse(data);
 }
+
+export async function linkActivityToSession(
+  activityId: string,
+  sessionId: string,
+) {
+  const { data, error } = await backend().rpc("link_activity_to_session", {
+    p_activity_id: z.uuid().parse(activityId),
+    p_session_id: z.uuid().parse(sessionId),
+  });
+  if (error) throw error;
+  return activitySchema.parse(data);
+}
+export async function unlinkActivityFromSession(
+  activityId: string,
+  expectedSessionId: string,
+) {
+  const { data, error } = await backend().rpc("unlink_activity_from_session", {
+    p_activity_id: z.uuid().parse(activityId),
+    p_expected_session_id: z.uuid().parse(expectedSessionId),
+  });
+  if (error) throw error;
+  return activitySchema.parse(data);
+}
 export function weeklyTotals(
   sessions: SessionRow[],
   activities: Activity[],
