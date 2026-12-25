@@ -14,9 +14,11 @@ import { friendlyError } from "../account/model";
 export function ActivityForm({
   session,
   onClose,
+  disabled = false,
 }: {
   session: SessionRow | null;
   onClose: (saved?: boolean) => void;
+  disabled?: boolean;
 }) {
   const { setActivity } = usePlanner();
   const { session: account } = useAccount();
@@ -139,31 +141,40 @@ export function ActivityForm({
         onChangeText={(value) => {
           if (!session) setSport(value);
         }}
-        editable={!session}
+        editable={!session && !disabled}
       />
       <Field
         label="Actual start (ISO timestamp with Z or offset)"
         value={started}
         onChangeText={setStarted}
+        editable={!disabled}
       />
-      <Field label="Activity timezone" value={zone} onChangeText={setZone} />
+      <Field
+        label="Activity timezone"
+        value={zone}
+        onChangeText={setZone}
+        editable={!disabled}
+      />
       <Field
         label="Actual elapsed minutes"
         value={minutes}
         onChangeText={setMinutes}
         keyboardType="decimal-pad"
+        editable={!disabled}
       />
       <Field
         label="Actual meters (leave blank if unknown)"
         value={meters}
         onChangeText={setMeters}
         keyboardType="decimal-pad"
+        editable={!disabled}
       />
       <Field
         label="Activity notes"
         value={notes}
         onChangeText={setNotes}
         multiline
+        editable={!disabled}
       />
       <Card title="Optional workout feedback">
         <Body>
@@ -175,7 +186,7 @@ export function ActivityForm({
           title="Usual fatigue"
           selected={fatigue === "usual"}
           onPress={() => setFatigue(fatigue === "usual" ? null : "usual")}
-          disabled={busy || recorded}
+          disabled={busy || disabled || recorded}
         />
         <Action
           title="Unusually tired"
@@ -183,14 +194,14 @@ export function ActivityForm({
           onPress={() =>
             setFatigue(fatigue === "unusually_tired" ? null : "unusually_tired")
           }
-          disabled={busy || recorded}
+          disabled={busy || disabled || recorded}
         />
         <Body>How did you do against your pace target?</Body>
         <Action
           title="Met pace target"
           selected={paceTarget === "met"}
           onPress={() => setPaceTarget(paceTarget === "met" ? null : "met")}
-          disabled={busy || recorded}
+          disabled={busy || disabled || recorded}
         />
         <Action
           title="Missed pace target"
@@ -198,7 +209,7 @@ export function ActivityForm({
           onPress={() =>
             setPaceTarget(paceTarget === "missed" ? null : "missed")
           }
-          disabled={busy || recorded}
+          disabled={busy || disabled || recorded}
         />
         <Action
           title="No pace target"
@@ -206,33 +217,33 @@ export function ActivityForm({
           onPress={() =>
             setPaceTarget(paceTarget === "no_target" ? null : "no_target")
           }
-          disabled={busy || recorded}
+          disabled={busy || disabled || recorded}
         />
       </Card>
       <Action
         title={recorded ? "Activity recorded" : "Save actual activity"}
         onPress={() => void save()}
-        disabled={busy || recorded}
+        disabled={busy || disabled || recorded}
       />
       <Action
         title="Cancel activity entry"
         onPress={() => onClose(false)}
-        disabled={busy}
+        disabled={busy || disabled}
       />
       <Action
         title="Save private draft"
         onPress={() => void draft("save")}
-        disabled={busy}
+        disabled={busy || disabled}
       />
       <Action
         title="Restore private draft"
         onPress={() => void draft("restore")}
-        disabled={busy}
+        disabled={busy || disabled}
       />
       <Action
         title="Discard saved draft"
         onPress={() => void draft("discard")}
-        disabled={busy}
+        disabled={busy || disabled}
       />
       <Notice>{message}</Notice>
     </Card>

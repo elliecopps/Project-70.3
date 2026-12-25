@@ -22,15 +22,18 @@ export function Action({
   onPress,
   disabled = false,
   selected,
+  accessibilityLabel,
 }: {
   title: string;
   onPress: () => void;
   disabled?: boolean;
   selected?: boolean;
+  accessibilityLabel?: string;
 }) {
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel ?? title}
       accessibilityState={{ disabled, selected }}
       disabled={disabled}
       onPress={onPress}

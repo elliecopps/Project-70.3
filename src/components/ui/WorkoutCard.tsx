@@ -13,10 +13,12 @@ export function WorkoutCard({
   session,
   action,
   demo = true,
+  scheduledTimeLabel,
 }: {
   session: PlannedSession;
   demo?: boolean;
-  action?: { label: string; onPress: () => void };
+  scheduledTimeLabel?: string;
+  action?: { label: string; onPress: () => void; disabled?: boolean };
 }) {
   const [expanded, setExpanded] = useState(false);
   return (
@@ -29,7 +31,7 @@ export function WorkoutCard({
           <Text style={styles.title}>{session.title}</Text>
           <Text style={styles.meta}>{session.summary}</Text>
           <Text style={styles.meta}>
-            {session.scheduledAt.time} ·{" "}
+            {scheduledTimeLabel ?? session.scheduledAt.time} ·{" "}
             {demo ? "Planned demo session" : "Scheduled workout"}
           </Text>
         </View>
@@ -66,8 +68,10 @@ export function WorkoutCard({
       {action && (
         <Pressable
           accessibilityRole="button"
+          accessibilityState={{ disabled: action.disabled }}
+          disabled={action.disabled}
           onPress={action.onPress}
-          style={styles.move}
+          style={[styles.move, action.disabled && { opacity: 0.5 }]}
         >
           <Text style={styles.moveText}>{action.label}</Text>
         </Pressable>
