@@ -17,11 +17,11 @@ describe("training screen interactions", () => {
     await render(<Today />);
     await fireEvent.press(
       screen.getByRole("button", {
-        name: "Show instructions for Swim A · easy technique",
+        name: "View workout",
       }),
     );
-    expect(screen.getByText("Technique · 8 rounds")).toBeTruthy();
-    expect(screen.getByText("50 m · Rest 20 sec")).toBeTruthy();
+    expect(screen.getByText("2. Technique")).toBeTruthy();
+    expect(screen.getByText("50 m · 8 repeats · Rest 20 sec")).toBeTruthy();
     expect(screen.getByText(/loose fist/)).toBeTruthy();
   });
 
@@ -54,7 +54,7 @@ describe("training screen interactions", () => {
     expect(trainingStore.getSnapshot()[0]?.scheduledAt.date).toBe("2027-01-01");
     await unmount();
     await render(<Today />);
-    expect(screen.getByText("Next workout")).toBeTruthy();
+    expect(screen.getByText("Easy indoor ride")).toBeTruthy();
     expect(screen.getByText("Easy indoor ride")).toBeTruthy();
   });
 });

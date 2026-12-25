@@ -4,7 +4,8 @@ import { weeklyTotals } from "./activities";
 import { ActivityForm } from "./ActivityForm";
 import { GoalForm, WorkoutForm, PlanImportForm } from "./PlannerForms";
 import { useState } from "react";
-import { Text, View } from "react-native";
+import { useRouter } from "expo-router";
+import { View } from "react-native";
 import { Body, Card, Screen } from "../../components/ui/Screen";
 import { Action, Field, Notice } from "../../components/ui/Form";
 import { WorkoutCard } from "../../components/ui/WorkoutCard";
@@ -13,6 +14,7 @@ import { moveWorkout } from "./repository";
 import { mondayOf, SessionRow, shiftDate, todayInZone } from "./schema";
 import { LocalDate, LocalTime, PlannedSession } from "../training/model";
 import { friendlyError } from "../account/model";
+import { TodayBrief, TodayGoal, TodayItem } from "./TodayBrief";
 const zone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 function cardSession(session: SessionRow): PlannedSession {
   return {
@@ -42,9 +44,15 @@ export function TrainingStatus() {
   );
 }
 export function PersonalToday() {
-  const { sessions, goal, activities, loading, error } = usePlanner();
-  const today = todayInZone(zone());
-  const next = [...sessions]
+  const router = useRouter();
+  const { sessions, goal, activities, loading, error, reload } = usePlanner();
+  const now = new Date();
+  const today = todayInZone(zone(), now);
+  const [editingGoal, setEditingGoal] = useState(false);
+  const [recordingSession, setRecordingSession] = useState<SessionRow | null>(
+    null,
+  );
+  const upcoming = [...sessions]
     .filter(
       (s) =>
         s.status === "planned" &&
@@ -55,7 +63,47 @@ export function PersonalToday() {
       `${a.scheduled_date}${a.scheduled_time}`.localeCompare(
         `${b.scheduled_date}${b.scheduled_time}`,
       ),
-    )[0];
+    );
+  const todays = upcoming.filter((session) => session.scheduled_date === today);
+  const next = todays[0];
+  const hasSessionToday = sessions.some(
+    (session) => session.scheduled_date === today,
+  );
+  const item = (session: SessionRow): TodayItem => {
+    const time = session.scheduled_time?.slice(0, 5);
+    const sessionToday = todayInZone(session.time_zone, now);
+    const currentTime = now.toLocaleTimeString("en-GB", {
+      hour: "2-digit",
+      minute: "2-digit",
+      timeZone: session.time_zone,
+    });
+    const meters = session.workout_steps.reduce(
+      (sum, step) => sum + (step.distanceMeters ?? 0) * (step.repeats ?? 1),
+      0,
+    );
+    const minutes = session.workout_steps.reduce(
+      (sum, step) => sum + (step.durationMinutes ?? 0) * (step.repeats ?? 1),
+      0,
+    );
+    return {
+      ...cardSession(session),
+      timeLabel: time ?? "Time open",
+      dateLabel: formatLocalDate(session.scheduled_date),
+      timeZoneLabel:
+        session.time_zone === zone() ? undefined : session.time_zone,
+      stateLabel:
+        session.scheduled_date === sessionToday && time && time < currentTime
+          ? `SCHEDULED TODAY · ${session.sport.toUpperCase()}`
+          : undefined,
+      summary:
+        [
+          meters ? `${meters.toLocaleString()} m` : "",
+          minutes ? `${minutes} min` : "",
+        ]
+          .filter(Boolean)
+          .join(" · ") || "Planned workout",
+    };
+  };
   const days = goal
     ? Math.ceil(
         (Date.parse(`${goal.race_date}T12:00:00Z`) -
@@ -63,44 +111,91 @@ export function PersonalToday() {
           86400000,
       )
     : null;
+  const goalView: TodayGoal | null = goal
+    ? {
+        name: goal.name,
+        date: goal.race_date,
+        days: days ?? 0,
+        detail: goal.distance_label,
+      }
+    : null;
+  const start = mondayOf(today);
+  const weekSessions = sessions.filter(
+    (session) =>
+      session.status === "planned" &&
+      session.scheduled_date >= start &&
+      session.scheduled_date < shiftDate(start, 7),
+  );
+  const weekActivities = activities.filter((activity) => {
+    const date = todayInZone(zone(), new Date(activity.started_at));
+    return date >= start && date < shiftDate(start, 7);
+  });
   return (
-    <Screen title="Today" demo={false}>
-      <Card title={goal?.name ?? "Your next goal"}>
-        <Text style={{ fontSize: 42, fontWeight: "800", color: "#174C3C" }}>
-          {days === null
-            ? "Start here"
-            : days >= 0
-              ? `${days} days`
-              : "Race date passed"}
-        </Text>
-        <Body>
-          {goal
-            ? `${goal.race_date} · ${goal.distance_label}`
-            : "Add a race goal below, then build or import your plan in Calendar."}
-        </Body>
-      </Card>
-      <TrainingStatus />
-      {!loading &&
-        !error &&
-        (next ? (
-          <>
-            <Body>
-              Next workout · {next.scheduled_date} · {next.time_zone}
-            </Body>
-            <WorkoutCard session={cardSession(next)} demo={false} />
-          </>
-        ) : (
-          <Card title="Space for your training">
-            <Body>
-              No upcoming workouts. Add a workout or import your own plan in
-              Calendar.
-            </Body>
-          </Card>
-        ))}
-      <WeeklySummary />
-      <GoalForm key={goal?.id ?? "new"} goal={goal} />
+    <Screen demo={false}>
+      {loading ? (
+        <Body>Loading your training…</Body>
+      ) : error ? (
+        <>
+          <Notice>{error}</Notice>
+          <Action title="Retry training" onPress={() => void reload()} />
+        </>
+      ) : (
+        <>
+          <TodayBrief
+            dateLabel={formatLocalDate(today, true)}
+            next={next ? item(next) : undefined}
+            later={(next ? todays.slice(1) : upcoming).map(item)}
+            hasSessionToday={hasSessionToday}
+            onCalendar={() => router.push("/(tabs)/calendar" as never)}
+            goal={goalView}
+            plannedCount={weekSessions.length}
+            recordedCount={weekActivities.length}
+            onEditGoal={
+              goal ? () => setEditingGoal((open) => !open) : undefined
+            }
+            onAddGoal={
+              !goal ? () => setEditingGoal((open) => !open) : undefined
+            }
+            onProgress={() => router.push("/(tabs)/progress" as never)}
+            onRefresh={() => void reload()}
+            onRecord={(id) =>
+              setRecordingSession(
+                sessions.find((session) => session.id === id) ?? null,
+              )
+            }
+            recordingId={recordingSession?.id}
+            recordForm={
+              recordingSession ? (
+                <ActivityForm
+                  key={recordingSession.id}
+                  session={recordingSession}
+                  onClose={(saved) => {
+                    setRecordingSession(null);
+                    if (saved) void reload();
+                  }}
+                />
+              ) : null
+            }
+            goalForm={
+              editingGoal ? (
+                <GoalForm key={goal?.id ?? "new"} goal={goal} />
+              ) : null
+            }
+          />
+        </>
+      )}
     </Screen>
   );
+}
+
+function formatLocalDate(date: string, includeWeekday = false) {
+  return new Date(`${date}T12:00:00Z`).toLocaleDateString("en-US", {
+    ...(includeWeekday ? { weekday: "long" as const } : {}),
+    month: "long",
+    day: "numeric",
+    year: "numeric",
+    timeZone: "UTC",
+  });
 }
 export function PersonalCalendar() {
   const { sessions, reload, setSession, loading, error } = usePlanner();
