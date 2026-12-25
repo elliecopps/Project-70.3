@@ -1,3 +1,4 @@
+import { useRouter } from "expo-router";
 import { supabase } from "../../src/lib/supabase";
 import { PersonalCalendar } from "../../src/features/planner/PlannerScreens";
 import { useMemo, useState } from "react";
@@ -17,6 +18,7 @@ import {
 const startDate: LocalDate = "2026-12-28";
 
 function DemoCalendar() {
+  const router = useRouter();
   const sessions = useTrainingSessions();
   const dates = useMemo(() => weekDates(startDate), []);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -149,8 +151,12 @@ function DemoCalendar() {
       </Text>
       {selected && (
         <View style={styles.details}>
-          <Text style={styles.panelTitle}>Workout steps</Text>
-          <WorkoutCard session={selected} />
+          <WorkoutCard
+            session={selected}
+            onDetail={() =>
+              router.push({ pathname: "/workout", params: { id: selected.id } })
+            }
+          />
         </View>
       )}
     </Screen>

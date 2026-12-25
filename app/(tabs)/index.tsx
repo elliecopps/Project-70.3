@@ -94,6 +94,7 @@ function DemoToday() {
         recordedCount={null}
         demo
         onCalendar={() => router.push("/(tabs)/calendar" as never)}
+        onDetail={(id) => router.push({ pathname: "/workout", params: { id } })}
         onProgress={() => router.push("/(tabs)/progress" as never)}
       />
     </Screen>

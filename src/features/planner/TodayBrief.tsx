@@ -44,9 +44,7 @@ export function TodayBrief({
   onProgress,
   onCalendar,
   onRefresh,
-  onRecord,
-  recordingId,
-  recordForm,
+  onDetail,
   goalForm,
 }: {
   dateLabel: string;
@@ -62,14 +60,10 @@ export function TodayBrief({
   onProgress?: () => void;
   onCalendar?: () => void;
   onRefresh?: () => void;
-  onRecord?: (id: string) => void;
-  recordingId?: string | null;
-  recordForm?: ReactNode;
+  onDetail: (id: string) => void;
   goalForm?: ReactNode;
 }) {
-  const [expanded, setExpanded] = useState(false);
   const [laterOpen, setLaterOpen] = useState(true);
-  const [expandedLater, setExpandedLater] = useState<string | null>(null);
   return (
     <>
       <Text style={styles.date}>{dateLabel.toUpperCase()}</Text>
@@ -94,49 +88,15 @@ export function TodayBrief({
           </Text>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={`${expanded ? "Hide" : "View"} workout`}
-            accessibilityState={{ expanded }}
-            onPress={() => setExpanded((value) => !value)}
+            accessibilityLabel="View workout"
+            onPress={() => onDetail(next.id)}
             style={styles.cta}
           >
-            <Text style={styles.ctaText}>
-              {expanded ? "Hide workout" : "View workout"}
-            </Text>
+            <Text style={styles.ctaText}>View workout</Text>
             <Text style={styles.ctaArrow} accessibilityElementsHidden>
               ›
             </Text>
           </Pressable>
-          {expanded && (
-            <View style={styles.steps}>
-              {next.steps.map((step, index) => (
-                <View key={step.id} style={styles.step}>
-                  <Text style={styles.stepTitle}>
-                    {index + 1}. {step.label}
-                  </Text>
-                  <Text style={styles.stepBody}>
-                    {[
-                      step.distanceMeters ? `${step.distanceMeters} m` : "",
-                      step.durationMinutes ? `${step.durationMinutes} min` : "",
-                      step.repeats ? `${step.repeats} repeats` : "",
-                      step.restSeconds ? `Rest ${step.restSeconds} sec` : "",
-                    ]
-                      .filter(Boolean)
-                      .join(" · ")}
-                  </Text>
-                  <Text style={styles.stepBody}>{step.instruction}</Text>
-                </View>
-              ))}
-              {onRecord && (
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={() => onRecord(next.id)}
-                  style={styles.cta}
-                >
-                  <Text style={styles.ctaText}>Record activity</Text>
-                </Pressable>
-              )}
-            </View>
-          )}
         </View>
       ) : (
         <View style={styles.openDay}>
@@ -154,7 +114,6 @@ export function TodayBrief({
           )}
         </View>
       )}
-      {recordingId && recordForm}
       {later.length > 0 && (
         <View style={styles.laterSection}>
           <Pressable
@@ -171,69 +130,34 @@ export function TodayBrief({
             </Text>
           </Pressable>
           {laterOpen &&
-            (next ? later : later.slice(0, 3)).map((item) => {
-              const itemExpanded = expandedLater === item.id;
-              return (
-                <View key={item.id}>
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityState={{ expanded: itemExpanded }}
-                    accessibilityLabel={`${itemExpanded ? "Hide" : "View"} workout: ${item.title}, ${sportName[item.sport]}, ${item.dateLabel}, ${item.timeLabel}${item.timeZoneLabel ? `, ${item.timeZoneLabel}` : ""}, ${item.summary}`}
-                    onPress={() =>
-                      setExpandedLater(itemExpanded ? null : item.id)
-                    }
-                    style={styles.row}
-                  >
-                    <View
-                      style={[
-                        styles.rail,
-                        { backgroundColor: sportColor[item.sport] },
-                      ]}
-                    />
-                    <View style={styles.rowCopy}>
-                      <Text style={styles.rowTitle}>{item.title}</Text>
-                      <Text style={styles.rowMeta}>
-                        {item.dateLabel} · {item.timeLabel}
-                        {item.timeZoneLabel
-                          ? ` · ${item.timeZoneLabel}`
-                          : ""} · {sportName[item.sport]} · {item.summary}
-                      </Text>
-                    </View>
-                    <Text style={styles.chevron} accessibilityElementsHidden>
-                      ›
-                    </Text>
-                  </Pressable>
-                  {itemExpanded && (
-                    <View style={styles.laterSteps}>
-                      {item.steps.map((step, index) => (
-                        <View key={step.id} style={styles.step}>
-                          <Text style={styles.laterStepTitle}>
-                            {index + 1}. {step.label}
-                          </Text>
-                          <Text style={styles.rowMeta}>
-                            {[
-                              step.distanceMeters
-                                ? `${step.distanceMeters} m`
-                                : "",
-                              step.durationMinutes
-                                ? `${step.durationMinutes} min`
-                                : "",
-                              step.repeats ? `${step.repeats} repeats` : "",
-                              step.restSeconds
-                                ? `Rest ${step.restSeconds} sec`
-                                : "",
-                            ]
-                              .filter(Boolean)
-                              .join(" · ")}
-                          </Text>
-                          <Text style={styles.rowMeta}>{step.instruction}</Text>
-                        </View>
-                      ))}
-                    </View>
-                  )}
+            (next ? later : later.slice(0, 3)).map((item) => (
+              <Pressable
+                key={item.id}
+                accessibilityRole="button"
+                accessibilityLabel={`View workout: ${item.title}, ${sportName[item.sport]}, ${item.dateLabel}, ${item.timeLabel}${item.timeZoneLabel ? `, ${item.timeZoneLabel}` : ""}, ${item.summary}`}
+                onPress={() => onDetail(item.id)}
+                style={styles.row}
+              >
+                <View
+                  style={[
+                    styles.rail,
+                    { backgroundColor: sportColor[item.sport] },
+                  ]}
+                />
+                <View style={styles.rowCopy}>
+                  <Text style={styles.rowTitle}>{item.title}</Text>
+                  <Text style={styles.rowMeta}>
+                    {item.dateLabel} · {item.timeLabel}
+                    {item.timeZoneLabel
+                      ? ` · ${item.timeZoneLabel}`
+                      : ""} · {sportName[item.sport]} · {item.summary}
+                  </Text>
                 </View>
-              );
-            })}
+                <Text style={styles.chevron} accessibilityElementsHidden>
+                  ›
+                </Text>
+              </Pressable>
+            ))}
           {later.length > 3 && onCalendar && (
             <Pressable
               accessibilityRole="button"
@@ -371,20 +295,6 @@ const styles = StyleSheet.create({
   },
   ctaText: { color: palette.ink, fontSize: 16, fontWeight: "700" },
   ctaArrow: { color: palette.ink, fontSize: 24 },
-  steps: {
-    borderTopWidth: 1,
-    borderColor: "#FFFFFF55",
-    paddingTop: 12,
-    gap: 14,
-  },
-  step: { gap: 3 },
-  stepTitle: {
-    color: "#FFFFFF",
-    fontSize: 16,
-    lineHeight: 23,
-    fontWeight: "700",
-  },
-  stepBody: { color: "#FFFFFF", fontSize: 15, lineHeight: 22 },
   openDay: { paddingVertical: 12, gap: 4 },
   emptyTitle: {
     color: palette.ink,
@@ -477,17 +387,4 @@ const styles = StyleSheet.create({
     alignSelf: "flex-start",
   },
   disclosure: { color: palette.muted, fontSize: 12, lineHeight: 17 },
-  laterSteps: {
-    paddingHorizontal: 17,
-    paddingVertical: 12,
-    gap: 12,
-    borderBottomWidth: 1,
-    borderColor: palette.border,
-  },
-  laterStepTitle: {
-    color: palette.ink,
-    fontSize: 16,
-    lineHeight: 23,
-    fontWeight: "700",
-  },
 });
