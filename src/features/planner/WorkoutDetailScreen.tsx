@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { ActivityForm } from "./ActivityForm";
+import { WorkoutExport } from "./WorkoutExport";
 import { usePlanner } from "./PlannerProvider";
 import { SessionRow } from "./schema";
 import { PlannedSession, Sport } from "../training/model";
@@ -203,6 +204,11 @@ function OwnedDetail({ id }: { id: string }) {
           onClose={() => setRecording(false)}
         />
       )}
+      <WorkoutExport
+        key={session.id}
+        session={session}
+        disabled={recording || loading || Boolean(error)}
+      />
       <Pressable
         accessibilityRole="button"
         style={styles.textAction}
