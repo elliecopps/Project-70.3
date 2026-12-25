@@ -1,0 +1,120 @@
+import { fireEvent, render, screen } from "@testing-library/react-native";
+import {
+  comparisonBarGeometry,
+  formatDistance,
+  formatDuration,
+  WeeklyComparison,
+} from "./WeeklyComparison";
+import { Activity } from "./activities";
+import { usePlanner } from "./PlannerProvider";
+import { SessionRow } from "./schema";
+
+jest.mock("./PlannerProvider", () => ({ usePlanner: jest.fn() }));
+beforeEach(() => jest.useFakeTimers().setSystemTime(new Date(2027, 0, 5, 12)));
+afterEach(() => jest.useRealTimers());
+
+const session: SessionRow = {
+  id: "40000000-0000-4000-8000-000000000004",
+  title: "Planned swim",
+  sport: "swim",
+  scheduled_date: "2027-01-04",
+  scheduled_time: "07:00",
+  time_zone: "UTC",
+  status: "planned",
+  workout_steps: [
+    {
+      id: "main",
+      label: "Main",
+      instruction: "Steady",
+      distanceMeters: 1000,
+      durationMinutes: 30,
+    },
+  ],
+};
+const activity: Activity = {
+  id: "50000000-0000-4000-8000-000000000005",
+  planned_session_id: null,
+  sport: "swim",
+  started_at: new Date(2027, 0, 5, 12).toISOString(),
+  time_zone: "UTC",
+  elapsed_seconds: 2700,
+  distance_meters: null,
+  notes: null,
+  reported_fatigue: null,
+  reported_pace_target: null,
+};
+
+function provide(sessions: SessionRow[], activities: Activity[]) {
+  jest.mocked(usePlanner).mockReturnValue({
+    sessions,
+    activities,
+    goal: null,
+    loading: false,
+    error: "",
+    reload: async () => undefined,
+    setSession: () => undefined,
+    setGoal: () => undefined,
+    setActivity: () => undefined,
+    removeActivity: () => undefined,
+  });
+}
+
+it("shows zero plans explicitly and lets recorded volume pass the plan marker", async () => {
+  provide([session], [{ ...activity, distance_meters: 1500 }]);
+  await render(<WeeklyComparison />);
+
+  expect(
+    screen.getByLabelText("swim: 45 min recorded, 30 min planned"),
+  ).toBeTruthy();
+  expect(screen.getAllByLabelText(/No workouts planned/)).toHaveLength(3);
+  await fireEvent.press(screen.getByRole("button", { name: "Distance" }));
+  expect(
+    screen.getByLabelText(
+      "swim: 1,500 m known distance recorded, 1,000 m planned",
+    ),
+  ).toBeTruthy();
+  await fireEvent.press(screen.getByRole("button", { name: "Count" }));
+  expect(
+    screen.getByLabelText("swim: 1 activity recorded, 1 workout planned"),
+  ).toBeTruthy();
+});
+
+it("labels unknown distances without treating missing values as zero", async () => {
+  provide([], [activity]);
+  await render(<WeeklyComparison />);
+  await fireEvent.press(screen.getByRole("button", { name: "Distance" }));
+
+  expect(
+    screen.getByLabelText(
+      /swim: No distance recorded, No workouts planned\. 1 recorded activity has unknown distance/,
+    ),
+  ).toBeTruthy();
+  expect(screen.getAllByLabelText(/No workouts planned/)).toHaveLength(4);
+});
+
+it("keeps actual widths below, equal to, or beyond the plan marker accurately", () => {
+  expect(comparisonBarGeometry(50, 100)).toEqual({
+    actualPercent: 40,
+    planPercent: 80,
+  });
+  expect(comparisonBarGeometry(100, 100)).toEqual({
+    actualPercent: 80,
+    planPercent: 80,
+  });
+  expect(comparisonBarGeometry(200, 100)).toEqual({
+    actualPercent: 100,
+    planPercent: 50,
+  });
+  expect(comparisonBarGeometry(0, 0)).toEqual({
+    actualPercent: 0,
+    planPercent: null,
+  });
+});
+
+it("keeps small recorded values visible without floating point noise", () => {
+  expect(formatDistance(0.3, "bike")).toBe("0.3 m");
+  expect(formatDistance(0.003, "run")).toBe("<0.01 m");
+  expect(formatDistance(1000, "bike")).toBe("1.000 km");
+  expect(formatDuration(16.2)).toBe("16.2 sec");
+  expect(formatDuration(0.01)).toBe("<0.1 sec");
+});

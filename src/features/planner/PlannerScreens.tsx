@@ -1,6 +1,7 @@
 import { ActivityRecord } from "./ActivityRecord";
 import { SessionControls } from "./SessionControls";
 import { weeklyTotals } from "./activities";
+import { WeeklyComparison } from "./WeeklyComparison";
 import { ActivityForm } from "./ActivityForm";
 import { GoalForm, WorkoutForm, PlanImportForm } from "./PlannerForms";
 import { useState } from "react";
@@ -344,7 +345,7 @@ export function PersonalProgress() {
       <TrainingStatus />
       {!loading && !error && (
         <>
-          <WeeklySummary />
+          <WeeklyComparison />
           <Action
             title="Record unplanned activity"
             onPress={() => setLogging(true)}

@@ -1,0 +1,265 @@
+import { useState } from "react";
+import { StyleSheet, Text, View } from "react-native";
+import { Action } from "../../components/ui/Form";
+import { Body, Card } from "../../components/ui/Screen";
+import { weeklyTotals } from "./activities";
+import { usePlanner } from "./PlannerProvider";
+import { mondayOf, shiftDate, todayInZone } from "./schema";
+
+type Metric = "time" | "distance" | "count";
+const metrics: { key: Metric; label: string }[] = [
+  { key: "time", label: "Time" },
+  { key: "distance", label: "Distance" },
+  { key: "count", label: "Count" },
+];
+const colors = {
+  swim: "#176E9A",
+  bike: "#9B6200",
+  run: "#26734D",
+  strength: "#70558A",
+};
+const deviceZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+function weekRange(week: string) {
+  const day = (value: string) => {
+    const date = new Date(`${value}T12:00:00Z`);
+    return date.toLocaleDateString(undefined, {
+      month: "short",
+      day: "numeric",
+      timeZone: "UTC",
+    });
+  };
+  const end = shiftDate(week, 6);
+  const startYear = week.slice(0, 4);
+  const endYear = end.slice(0, 4);
+  return startYear === endYear
+    ? `${day(week)} – ${day(end)}, ${endYear}`
+    : `${day(week)}, ${startYear} – ${day(end)}, ${endYear}`;
+}
+
+export function formatDuration(seconds: number) {
+  if (seconds > 0 && seconds < 0.1) return "<0.1 sec";
+  const roundedSeconds = Math.round(seconds * 10) / 10;
+  const minutes = Math.floor(roundedSeconds / 60);
+  const remainingSeconds = Math.round((roundedSeconds % 60) * 10) / 10;
+  const secondLabel = Number.isInteger(remainingSeconds)
+    ? `${remainingSeconds}`
+    : remainingSeconds.toFixed(1);
+  if (minutes === 0) return `${secondLabel} sec`;
+  return remainingSeconds
+    ? `${minutes} min ${remainingSeconds} sec`
+    : `${minutes} min`;
+}
+
+export function formatDistance(
+  meters: number,
+  sport: ReturnType<typeof weeklyTotals>[number]["sport"],
+) {
+  if (meters > 0 && meters < 0.01) return "<0.01 m";
+  const unit = sport === "swim" || meters < 1000 ? "m" : "km";
+  if (unit === "m") {
+    return `${meters.toLocaleString(undefined, { maximumFractionDigits: 2 })} m`;
+  }
+  return `${(meters / 1000).toLocaleString(undefined, { minimumFractionDigits: 3, maximumFractionDigits: 3 })} km`;
+}
+
+function metricValues(
+  total: ReturnType<typeof weeklyTotals>[number],
+  metric: Metric,
+) {
+  if (metric === "time") {
+    return {
+      actual: total.actualSeconds / 60,
+      planned: total.plannedSeconds / 60,
+      actualLabel: `${formatDuration(total.actualSeconds)} recorded`,
+      plannedLabel:
+        total.plannedCount === 0
+          ? "No workouts planned"
+          : total.plannedSeconds === 0
+            ? "No planned duration entered"
+            : `${formatDuration(total.plannedSeconds)} planned`,
+      unknown: "",
+    };
+  }
+  if (metric === "distance") {
+    const unit = total.sport === "swim" ? "m" : "km";
+    const actual =
+      unit === "km" ? total.actualMeters / 1000 : total.actualMeters;
+    const planned =
+      unit === "km" ? total.plannedMeters / 1000 : total.plannedMeters;
+    return {
+      actual,
+      planned,
+      actualLabel:
+        total.completedCount > total.missingDistances
+          ? `${formatDistance(total.actualMeters, total.sport)} known distance recorded`
+          : "No distance recorded",
+      plannedLabel:
+        total.plannedCount === 0
+          ? "No workouts planned"
+          : total.plannedMeters === 0
+            ? "No planned distance entered"
+            : `${formatDistance(total.plannedMeters, total.sport)} planned`,
+      unknown: total.missingDistances
+        ? `${total.missingDistances} recorded ${total.missingDistances === 1 ? "activity has" : "activities have"} unknown distance; known total excludes them.`
+        : "",
+    };
+  }
+  return {
+    actual: total.completedCount,
+    planned: total.plannedCount,
+    actualLabel: `${total.completedCount} ${total.completedCount === 1 ? "activity" : "activities"} recorded`,
+    plannedLabel: `${total.plannedCount} ${total.plannedCount === 1 ? "workout" : "workouts"} planned`,
+    unknown: "",
+  };
+}
+
+export function comparisonBarGeometry(actual: number, planned: number) {
+  const scale = Math.max(actual, planned * 1.25, 1);
+  return {
+    actualPercent: Math.min(100, (actual / scale) * 100),
+    planPercent: planned > 0 ? Math.min(100, (planned / scale) * 100) : null,
+  };
+}
+
+export function WeeklyComparison() {
+  const { sessions, activities } = usePlanner();
+  const [week, setWeek] = useState(mondayOf(todayInZone(deviceZone())));
+  const [metric, setMetric] = useState<Metric>("time");
+  const totals = weeklyTotals(sessions, activities, week, deviceZone());
+
+  return (
+    <Card title="Weekly comparison">
+      <View style={styles.navigation}>
+        <Action
+          title="Previous week"
+          onPress={() => setWeek(shiftDate(week, -7))}
+        />
+        <Text accessibilityLiveRegion="polite" style={styles.range}>
+          {weekRange(week)}
+        </Text>
+        <Action title="Next week" onPress={() => setWeek(shiftDate(week, 7))} />
+      </View>
+      <View
+        accessibilityLabel="Comparison metric controls"
+        style={styles.metrics}
+      >
+        {metrics.map((option) => (
+          <Action
+            key={option.key}
+            title={option.label}
+            selected={metric === option.key}
+            onPress={() => setMetric(option.key)}
+          />
+        ))}
+      </View>
+      <Body>
+        Recorded values are compared with each sport’s own plan. Bars may pass
+        the marker.
+      </Body>
+      {totals.map((total) => {
+        const values = metricValues(total, metric);
+        const geometry = comparisonBarGeometry(values.actual, values.planned);
+        const actualWidth = `${geometry.actualPercent}%` as `${number}%`;
+        const planPosition =
+          geometry.planPercent !== null
+            ? (`${geometry.planPercent}%` as `${number}%`)
+            : null;
+        return (
+          <View
+            key={total.sport}
+            style={styles.row}
+            accessible
+            accessibilityLabel={`${total.sport}: ${values.actualLabel}, ${values.plannedLabel}${values.unknown ? `. ${values.unknown}` : ""}`}
+          >
+            <View style={styles.labels}>
+              <Text style={styles.sport}>
+                {total.sport[0].toUpperCase() + total.sport.slice(1)}
+              </Text>
+              <Text style={styles.value}>
+                {values.actualLabel} / {values.plannedLabel}
+              </Text>
+            </View>
+            <View style={styles.track}>
+              <View
+                style={[
+                  styles.bar,
+                  { width: actualWidth, backgroundColor: colors[total.sport] },
+                ]}
+              />
+              {planPosition ? (
+                <View
+                  accessibilityElementsHidden
+                  importantForAccessibility="no-hide-descendants"
+                  style={[styles.marker, { left: planPosition }]}
+                />
+              ) : null}
+            </View>
+            {values.unknown ? (
+              <Text style={styles.note}>{values.unknown}</Text>
+            ) : null}
+          </View>
+        );
+      })}
+      <Body>
+        Each sport uses its own scale; zero plans have no marker. Planned
+        metrics sum only entered step values and repeats. Missing values and
+        rest are not estimated. Swim distances use meters. Bike/run values use
+        meters below 1 km and kilometers above it, independent of profile units.
+        Unknown actual distances are excluded. Actuals use the device timezone;
+        plans use scheduled local dates.
+      </Body>
+    </Card>
+  );
+}
+
+const styles = StyleSheet.create({
+  navigation: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 8,
+  },
+  range: {
+    color: "#18352B",
+    fontSize: 16,
+    fontWeight: "700",
+    flexShrink: 1,
+    textAlign: "center",
+  },
+  metrics: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  row: { gap: 5, paddingTop: 8 },
+  labels: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "baseline",
+    columnGap: 8,
+    rowGap: 2,
+  },
+  sport: {
+    color: "#18352B",
+    fontSize: 16,
+    fontWeight: "700",
+    textTransform: "capitalize",
+  },
+  value: { color: "#3D4C46", fontSize: 14, flexShrink: 1 },
+  track: {
+    height: 14,
+    backgroundColor: "#E5E9E6",
+    borderRadius: 7,
+    position: "relative",
+    overflow: "visible",
+  },
+  bar: { height: 14, borderRadius: 7 },
+  marker: {
+    position: "absolute",
+    top: -4,
+    width: 3,
+    height: 22,
+    marginLeft: -1,
+    backgroundColor: "#18352B",
+    borderRadius: 2,
+  },
+  note: { color: "#586760", fontSize: 13, lineHeight: 18 },
+});
