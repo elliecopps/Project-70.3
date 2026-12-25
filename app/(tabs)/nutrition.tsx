@@ -1,13 +1,4 @@
-import { Screen, Card, Body } from "../../src/components/ui/Screen";
+import { PantryScreen } from "../../src/features/nutrition/PantryScreen";
 export default function Nutrition() {
-  return (
-    <Screen title="Nutrition">
-      <Card title="Coming in a later milestone">
-        <Body>
-          Meal planning and food inventory arrive in a later milestone. No food
-          is recorded in this demo.
-        </Body>
-      </Card>
-    </Screen>
-  );
+  return <PantryScreen />;
 }
