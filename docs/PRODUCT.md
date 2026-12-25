@@ -13,6 +13,8 @@ Mobile endurance training app with a personal AI coach that understands workout 
 ## Workout imports
 Favor Garmin → Strava sync → app via Strava OAuth if permitted; support manual FIT/TCX/GPX uploads as fallback, verify what each format contains, deduplicate by provider activity id and timestamps. Metrics when present: sport, elapsed/moving time, distance, laps/splits, pace, HR, power, cadence, elevation. Missing metrics should be asked about rather than invented. Post-activity questions vary by type and available measurements.
 
+When an imported activity has a likely planned match, open a short review with the recorded metrics, the proposed workout match, and optional fatigue or pace feedback. Let the athlete confirm, change, or leave the match unlinked. Keep manual logging available for sessions without an import.
+
 ## Coaching workflows
 - Daily reporting reminders only for scheduled workouts not yet recorded, with user-selected time and notification preferences.
 - Short adaptive Saturday review collects missing activities, fatigue, discomfort, availability and progress.

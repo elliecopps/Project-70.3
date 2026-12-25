@@ -13,13 +13,13 @@ export const coachingContextInputSchema = z.object({
 
 export const coachingContextRowSchema = coachingContextInputSchema.extend({
   user_id: z.uuid(),
-  updated_at: z.iso.datetime(),
+  updated_at: z.iso.datetime({ offset: true }),
 });
 
 export const coachingConsentSchema = z.object({
   user_id: z.uuid(),
   consent_version: z.literal("coach-ai-v1"),
-  consented_at: z.iso.datetime(),
+  consented_at: z.iso.datetime({ offset: true }),
 });
 
 export const conversationSchema = z.object({
@@ -27,7 +27,7 @@ export const conversationSchema = z.object({
   user_id: z.uuid(),
   topic: coachingTopicSchema,
   title: z.string().trim().min(1).max(120),
-  created_at: z.iso.datetime(),
+  created_at: z.iso.datetime({ offset: true }),
 });
 
 export const coachingMessageSchema = z.object({
@@ -49,13 +49,15 @@ export const coachingMessageSchema = z.object({
         "training_plans",
         "planned_sessions",
         "completed_activities",
+        "training_availability",
+        "work_trips",
       ]),
       id: z.uuid(),
-      updated_at: z.iso.datetime().nullable(),
+      updated_at: z.iso.datetime({ offset: true }).nullable(),
       version: z.number().int().positive().nullable(),
     }),
   ),
-  created_at: z.iso.datetime(),
+  created_at: z.iso.datetime({ offset: true }),
 });
 
 export type CoachingConsent = z.infer<typeof coachingConsentSchema>;

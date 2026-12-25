@@ -22,6 +22,8 @@ import {
   CoachingMessage,
 } from "./schema";
 import { palette } from "../../components/ui/palette";
+import { AvailabilitySettings } from "../availability/AvailabilitySettings";
+import { mentionsWorkTrip } from "../availability/model";
 
 const emptyContext: CoachingContext = {
   experience_and_baseline: "",
@@ -45,9 +47,17 @@ const sourceLabels: Record<string, string> = {
   training_plans: "active plan",
   planned_sessions: "planned sessions",
   completed_activities: "recorded activity",
+  training_availability: "training access",
+  work_trips: "work trip dates and access",
 };
 
-export function CoachScreen({ weeklyReview }: { weeklyReview?: ReactNode }) {
+export function CoachScreen({
+  weeklyReview,
+  availabilityEnabled = false,
+}: {
+  weeklyReview?: ReactNode;
+  availabilityEnabled?: boolean;
+}) {
   const [consented, setConsented] = useState<boolean | undefined>(undefined);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -60,6 +70,13 @@ export function CoachScreen({ weeklyReview }: { weeklyReview?: ReactNode }) {
   const [messages, setMessages] = useState<CoachingMessage[]>([]);
   const [draft, setDraft] = useState("");
   const [attempt, setAttempt] = useState(0);
+  const [tripSuggestion, setTripSuggestion] = useState<CoachingMessage | null>(
+    null,
+  );
+  const [tripMessage, setTripMessage] = useState<{
+    text: string;
+    messageAt: number;
+  } | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -113,6 +130,7 @@ export function CoachScreen({ weeklyReview }: { weeklyReview?: ReactNode }) {
       setConsented(false);
       setSelected(null);
       setMessages([]);
+      setTripSuggestion(null);
     } catch (cause) {
       setError(
         cause instanceof Error ? cause.message : "Could not turn off coaching.",
@@ -177,6 +195,8 @@ export function CoachScreen({ weeklyReview }: { weeklyReview?: ReactNode }) {
       const userMessage = await saveUserMessage(selected, content);
       setMessages((current) => [...current, userMessage]);
       setDraft("");
+      if (availabilityEnabled && mentionsWorkTrip(content))
+        setTripSuggestion(userMessage);
       const reply = await requestCoachReply(selected.id, userMessage.id);
       setMessages((current) => [...current, reply]);
     } catch (cause) {
@@ -229,6 +249,12 @@ export function CoachScreen({ weeklyReview }: { weeklyReview?: ReactNode }) {
   return (
     <Screen title="Coach" demo={false}>
       {weeklyReview}
+      {availabilityEnabled && (
+        <AvailabilitySettings
+          tripMessage={tripMessage}
+          clearTripMessage={() => setTripMessage(null)}
+        />
+      )}
       {loading ? <Body>Loading your coaching settings…</Body> : null}
       {!loading && consented === false ? (
         <Card title="Private coaching, with your consent">
@@ -407,6 +433,18 @@ export function CoachScreen({ weeklyReview }: { weeklyReview?: ReactNode }) {
                 textAlignVertical="top"
                 style={{ minHeight: 96 }}
               />
+              {tripSuggestion?.conversation_id === selected.id && (
+                <Action
+                  title="Review work trip dates and access"
+                  onPress={() => {
+                    setTripMessage({
+                      text: tripSuggestion.content,
+                      messageAt: Date.parse(tripSuggestion.created_at),
+                    });
+                    setTripSuggestion(null);
+                  }}
+                />
+              )}
               <Action
                 title={saving ? "Waiting for coach…" : "Send message"}
                 onPress={() => void send()}

@@ -31,7 +31,9 @@ export type CoachContextSource = Readonly<{
     | "athlete_coaching_context"
     | "training_plans"
     | "planned_sessions"
-    | "completed_activities";
+    | "completed_activities"
+    | "training_availability"
+    | "work_trips";
   id: string;
   updated_at: string | null;
   version: number | null;
