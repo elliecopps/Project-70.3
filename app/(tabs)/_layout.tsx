@@ -1,6 +1,7 @@
 import { Tabs } from "expo-router";
 import { Text } from "react-native";
 import { palette } from "../../src/components/ui/palette";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 const icons: Record<string, string> = {
   index: "◉",
@@ -10,15 +11,20 @@ const icons: Record<string, string> = {
   coach: "✦",
 };
 export default function TabLayout() {
+  const insets = useSafeAreaInsets();
   return (
     <Tabs
       screenOptions={({ route }) => ({
-        headerShown: true,
-        headerStyle: { backgroundColor: palette.background },
+        headerShown: false,
         headerTintColor: palette.ink,
         tabBarActiveTintColor: palette.forest,
         tabBarInactiveTintColor: palette.muted,
-        tabBarStyle: { height: 64, paddingBottom: 8 },
+        tabBarStyle: {
+          height: 60 + insets.bottom,
+          paddingBottom: Math.max(insets.bottom, 8),
+          paddingTop: 4,
+        },
+        tabBarItemStyle: { minHeight: 48 },
         tabBarIcon: ({ color }) => (
           <Text style={{ color, fontSize: 22 }} accessibilityElementsHidden>
             {icons[route.name]}
