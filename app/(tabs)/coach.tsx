@@ -13,5 +13,7 @@ export default function Coach() {
       </Screen>
     );
   }
-  return <CoachScreen weeklyReview={<PlanProposalReview />} />;
+  return (
+    <CoachScreen weeklyReview={<PlanProposalReview />} availabilityEnabled />
+  );
 }

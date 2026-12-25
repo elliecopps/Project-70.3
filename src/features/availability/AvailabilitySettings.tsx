@@ -1,0 +1,436 @@
+import { useEffect, useState } from "react";
+import { Modal } from "react-native";
+import { Action, Field, Notice } from "../../components/ui/Form";
+import { Body, Card, Screen } from "../../components/ui/Screen";
+import { useAccount } from "../account/AccountProvider";
+import { friendlyError } from "../account/model";
+import { todayInZone } from "../planner/schema";
+import {
+  Availability,
+  emptyAvailability,
+  weekdays,
+  WorkTrip,
+  WorkTripInput,
+  workTripDates,
+} from "./model";
+import {
+  deleteWorkTrip,
+  findSavedWorkTrip,
+  loadAvailability,
+  saveAvailability,
+  saveWorkTrip,
+} from "./repository";
+
+function accessLabel(value: boolean | null) {
+  return value === null ? "Unknown" : value ? "Available" : "Unavailable";
+}
+
+function AccessChoice({
+  label,
+  value,
+  onChange,
+  disabled,
+}: {
+  label: string;
+  value: boolean | null;
+  onChange: (value: boolean | null) => void;
+  disabled: boolean;
+}) {
+  return (
+    <>
+      <Body>{label}</Body>
+      {([null, true, false] as const).map((choice) => (
+        <Action
+          key={String(choice)}
+          title={`${label}: ${accessLabel(choice)}`}
+          selected={choice === value}
+          onPress={() => onChange(choice)}
+          disabled={disabled}
+        />
+      ))}
+    </>
+  );
+}
+
+export function AvailabilitySettings({
+  tripMessage,
+  clearTripMessage,
+}: {
+  tripMessage: { text: string; messageAt: number } | null;
+  clearTripMessage: () => void;
+}) {
+  const { session } = useAccount();
+  const [settings, setSettings] = useState<Availability>(emptyAvailability);
+  const [savedDefaults, setSavedDefaults] =
+    useState<Availability>(emptyAvailability);
+  const [trips, setTrips] = useState<WorkTrip[]>([]);
+  const [editedDraft, setDraft] = useState<WorkTripInput | null>(null);
+  const [timeZone, setTimeZone] = useState<string>();
+  const [expanded, setExpanded] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const [error, setError] = useState("");
+  const [saved, setSaved] = useState(false);
+  const [removeId, setRemoveId] = useState<string | null>(null);
+  const [tripError, setTripError] = useState("");
+
+  useEffect(() => {
+    let current = true;
+    void loadAvailability()
+      .then((result) => {
+        if (!current) return;
+        setSettings(result.settings);
+        setSavedDefaults(result.settings);
+        setTrips(result.trips);
+        setTimeZone(result.timeZone);
+      })
+      .catch(() => {
+        if (current)
+          setError(
+            "Could not load training availability. Check your connection and retry.",
+          );
+      });
+    return () => {
+      current = false;
+    };
+  }, [attempt]);
+
+  const prefill =
+    tripMessage && timeZone
+      ? workTripDates(
+          tripMessage.text,
+          todayInZone(timeZone, new Date(tripMessage.messageAt)),
+        )
+      : null;
+  const draft =
+    editedDraft ??
+    (prefill
+      ? {
+          ...prefill,
+          pool_access: savedDefaults.work_trip_pool_access,
+          bike_access: savedDefaults.work_trip_bike_access,
+        }
+      : null);
+
+  function closeTrip() {
+    setTripError("");
+    setDraft(null);
+    clearTripMessage();
+  }
+
+  function openTrip() {
+    setTripError("");
+    setDraft({
+      starts_on: "",
+      ends_on: "",
+      pool_access: savedDefaults.work_trip_pool_access,
+      bike_access: savedDefaults.work_trip_bike_access,
+    });
+  }
+
+  async function saveSettings() {
+    if (!session) return;
+    setBusy(true);
+    setError("");
+    setSaved(false);
+    try {
+      await saveAvailability(session.user.id, settings);
+      setSavedDefaults(settings);
+      setSaved(true);
+    } catch (cause) {
+      setError(friendlyError(cause));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function confirmTrip() {
+    if (!session || !draft) return;
+    setBusy(true);
+    setTripError("");
+    try {
+      const trip = await saveWorkTrip(session.user.id, draft);
+      showSavedTrip(trip);
+    } catch (cause) {
+      setTripError(
+        cause instanceof Error && cause.name !== "ZodError"
+          ? cause.message
+          : friendlyError(cause),
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function showSavedTrip(trip: WorkTrip) {
+    setTrips((items) =>
+      [trip, ...items.filter(({ id }) => id !== trip.id)].sort((a, b) =>
+        b.starts_on.localeCompare(a.starts_on),
+      ),
+    );
+    closeTrip();
+    setExpanded(true);
+  }
+
+  async function checkSavedTrip() {
+    if (!draft) return;
+    setBusy(true);
+    try {
+      const savedTrip = await findSavedWorkTrip(draft);
+      if (!savedTrip) {
+        setTripError(
+          "No saved trip matches those dates. You can try saving again.",
+        );
+        return;
+      }
+      if (
+        savedTrip.pool_access !== draft.pool_access ||
+        savedTrip.bike_access !== draft.bike_access
+      ) {
+        setTripError(
+          "A trip with those dates has different access. Cancel to keep the existing trip.",
+        );
+        return;
+      }
+      showSavedTrip(savedTrip);
+    } catch (cause) {
+      setTripError(friendlyError(cause));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function removeTrip(id: string) {
+    setBusy(true);
+    setError("");
+    try {
+      await deleteWorkTrip(id);
+      setTrips((items) => items.filter((trip) => trip.id !== id));
+      setRemoveId(null);
+    } catch (cause) {
+      setError(friendlyError(cause));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (!session) return null;
+  return (
+    <Card title="Training availability">
+      <Body>
+        Keep your usual pool days and work travel access in one place.
+      </Body>
+      {timeZone ? (
+        <>
+          <Action
+            title={expanded ? "Hide availability" : "Manage availability"}
+            onPress={() => setExpanded(!expanded)}
+            disabled={busy}
+          />
+          {expanded && (
+            <>
+              <Body>
+                Usual pool days. Leave them unspecified if your access changes
+                from week to week.
+              </Body>
+              <Action
+                title="Pool days unspecified"
+                selected={settings.pool_weekdays === null}
+                onPress={() => {
+                  setSettings({ ...settings, pool_weekdays: null });
+                  setSaved(false);
+                }}
+                disabled={busy}
+              />
+              <Action
+                title="No regular pool days"
+                selected={settings.pool_weekdays?.length === 0}
+                onPress={() => {
+                  setSettings({ ...settings, pool_weekdays: [] });
+                  setSaved(false);
+                }}
+                disabled={busy}
+              />
+              {weekdays.map((day, index) => {
+                const value = index + 1;
+                const days = settings.pool_weekdays ?? [];
+                const selected = days.includes(value);
+                return (
+                  <Action
+                    key={day}
+                    title={day}
+                    selected={selected}
+                    onPress={() => {
+                      setSettings({
+                        ...settings,
+                        pool_weekdays: selected
+                          ? days.filter((item) => item !== value)
+                          : [...days, value].sort((a, b) => a - b),
+                      });
+                      setSaved(false);
+                    }}
+                    disabled={busy}
+                  />
+                );
+              })}
+              <AccessChoice
+                label="Work trip pool"
+                value={settings.work_trip_pool_access}
+                onChange={(value) => {
+                  setSettings({ ...settings, work_trip_pool_access: value });
+                  setSaved(false);
+                }}
+                disabled={busy}
+              />
+              <AccessChoice
+                label="Work trip bike"
+                value={settings.work_trip_bike_access}
+                onChange={(value) => {
+                  setSettings({ ...settings, work_trip_bike_access: value });
+                  setSaved(false);
+                }}
+                disabled={busy}
+              />
+              <Body>
+                Share pool days, work trip dates, and access with OpenAI in
+                weekly coaching conversations.
+              </Body>
+              <Body>
+                Currently saved: sharing{" "}
+                {savedDefaults.share_with_coach ? "on" : "off"}. Use Save to
+                apply changes.
+              </Body>
+              <Action
+                title={
+                  settings.share_with_coach
+                    ? "Share availability after saving"
+                    : "Keep availability private after saving"
+                }
+                selected={settings.share_with_coach}
+                onPress={() => {
+                  setSettings({
+                    ...settings,
+                    share_with_coach: !settings.share_with_coach,
+                  });
+                  setSaved(false);
+                }}
+                disabled={busy}
+              />
+              <Action
+                title="Save availability defaults"
+                onPress={() => void saveSettings()}
+                disabled={busy}
+              />
+              {saved && <Body>Availability defaults saved.</Body>}
+              <Action
+                title="Add work trip"
+                onPress={() => openTrip()}
+                disabled={busy}
+              />
+              {trips.map((trip) => (
+                <Card
+                  title={`${trip.starts_on} to ${trip.ends_on}`}
+                  key={trip.id}
+                >
+                  <Body>
+                    Pool: {accessLabel(trip.pool_access)} · Bike:{" "}
+                    {accessLabel(trip.bike_access)}
+                  </Body>
+                  <Action
+                    title={
+                      removeId === trip.id
+                        ? "Confirm trip removal"
+                        : "Remove work trip"
+                    }
+                    onPress={() => {
+                      if (removeId === trip.id) void removeTrip(trip.id);
+                      else setRemoveId(trip.id);
+                    }}
+                    disabled={busy}
+                  />
+                  {removeId === trip.id && (
+                    <Action
+                      title="Keep work trip"
+                      onPress={() => setRemoveId(null)}
+                      disabled={busy}
+                    />
+                  )}
+                </Card>
+              ))}
+            </>
+          )}
+        </>
+      ) : error ? (
+        <Action
+          title="Retry availability"
+          onPress={() => {
+            setError("");
+            setAttempt((value) => value + 1);
+          }}
+        />
+      ) : (
+        <Body>Loading availability…</Body>
+      )}
+      <Notice>{error}</Notice>
+      {draft && (
+        <Modal
+          animationType="none"
+          onRequestClose={() => {
+            if (!busy) closeTrip();
+          }}
+        >
+          <Screen title="Confirm work trip" demo={false}>
+            <Body>
+              Check the dates in {timeZone} and access for this trip. Saving a
+              trip records your availability.
+            </Body>
+            <Field
+              label="First day (YYYY-MM-DD)"
+              value={draft.starts_on}
+              onChangeText={(starts_on) => setDraft({ ...draft, starts_on })}
+              maxLength={10}
+              editable={!busy}
+            />
+            <Field
+              label="Last day (YYYY-MM-DD)"
+              value={draft.ends_on}
+              onChangeText={(ends_on) => setDraft({ ...draft, ends_on })}
+              maxLength={10}
+              editable={!busy}
+            />
+            <AccessChoice
+              label="Trip pool"
+              value={draft.pool_access}
+              onChange={(pool_access) => setDraft({ ...draft, pool_access })}
+              disabled={busy}
+            />
+            <AccessChoice
+              label="Trip bike"
+              value={draft.bike_access}
+              onChange={(bike_access) => setDraft({ ...draft, bike_access })}
+              disabled={busy}
+            />
+            <Action
+              title="Save work trip"
+              onPress={() => void confirmTrip()}
+              disabled={busy}
+            />
+            <Action
+              title="Cancel work trip"
+              onPress={closeTrip}
+              disabled={busy}
+            />
+            <Notice>{tripError}</Notice>
+            {tripError && (
+              <Action
+                title="Check for saved trip"
+                onPress={() => void checkSavedTrip()}
+                disabled={busy}
+              />
+            )}
+          </Screen>
+        </Modal>
+      )}
+    </Card>
+  );
+}

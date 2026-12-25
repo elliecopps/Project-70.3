@@ -1,3 +1,4 @@
+import { readSharedAvailability } from "./availabilityContext.ts";
 import {
   CoachingTopic,
   isUuid,
@@ -233,7 +234,7 @@ function topicPrompt(topic: CoachingTopic) {
     case "workout_log":
       return "Topic: workout log and feedback. Help the athlete interpret only recorded activity and their own feedback.";
     case "weekly_planning":
-      return "Topic: weekly planning and review. Discuss schedule fit and recovery. Treat any suggested schedule as a draft requiring explicit approval.";
+      return "Topic: weekly planning and review. Discuss schedule fit and recovery. Respect the confirmed training availability and work trips if supplied. A null access value is unknown; ask before relying on it. Pool weekdays are ISO days (Monday=1). A saved trip's access takes priority during its dates. Ask about any conflicting trip records. Treat any suggested schedule as a draft requiring explicit approval.";
     case "nutrition":
       return "Topic: nutrition and fueling. Use relevant upcoming training context; ask about food preferences and availability when missing.";
   }
@@ -548,6 +549,13 @@ function createDependencies(): CoachDependencies {
           ],
         };
       }
+      const availability = await readSharedAvailability(
+        topic,
+        userId,
+        today,
+        authorization,
+        readRows,
+      );
       return {
         data: {
           profile: profiles[0] ?? null,
@@ -556,6 +564,7 @@ function createDependencies(): CoachDependencies {
           activePlans: plans,
           recentAndUpcomingSessions: sessions,
           recentActivities: activities,
+          ...(availability ? { trainingAvailability: availability.data } : {}),
         },
         sources: [
           ...profileSources,
@@ -564,6 +573,11 @@ function createDependencies(): CoachDependencies {
           ...planSources,
           ...sessionSources,
           ...activitySources,
+          ...sourceRefs(
+            "training_availability",
+            availability?.availabilityRows ?? [],
+          ),
+          ...sourceRefs("work_trips", availability?.tripRows ?? []),
         ],
       };
     },

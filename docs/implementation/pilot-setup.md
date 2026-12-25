@@ -39,3 +39,10 @@ Store the OpenAI key in Supabase only. Use a project spending alert alongside th
 4. Reject the draft with a reason and check that the next review can show that reason. Prepare another draft, then approve it. Confirm that only the selected workout is marked skipped and prior activities and sessions remain visible.
 5. Prepare a draft, then manually move that workout before approving. The approval should report a stale proposal and leave your manual change intact.
 6. Check the second account cannot see or approve the first account's proposals.
+
+## Availability and travel smoke test
+
+1. In Coach, open **Training availability → Manage availability**. Select your usual pool days and set the default pool and bike access for work trips. Save and reload to verify the defaults persist.
+2. Choose **Add work trip**, or send a phrase such as “I’m away for work Tuesday through Thursday” and use **Review work trip dates and access** in the conversation. Check the displayed date range and adjust the access if this trip is an exception. Cancel first to verify no trip was saved. Reopen, confirm, and verify only the trip is added. Workouts stay on their existing dates.
+3. To include availability in live weekly planning replies, turn on **Availability sharing** and save. Only the weekly planning topic includes shared pool days, work travel access, and up to six upcoming or ongoing confirmed trips. Turn off sharing to exclude this structured availability from future requests. Sending details directly in a chat message follows the normal chat disclosure.
+4. Check that a second account starts with its own settings and cannot see the first account’s trips.
