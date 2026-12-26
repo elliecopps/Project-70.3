@@ -4,6 +4,7 @@ import { Action, Field, Notice } from "../../components/ui/Form";
 import { Body, Card, Screen } from "../../components/ui/Screen";
 import { palette } from "../../components/ui/palette";
 import { backendConfig } from "../../lib/supabase";
+import { FuelingRehearsal } from "./FuelingRehearsal";
 import {
   PantryItem,
   PantryItemInput,
@@ -137,6 +138,7 @@ export function PantryScreen() {
 
   return (
     <Screen title="Nutrition" demo={!connected}>
+      <FuelingRehearsal />
       {!connected ? (
         <Card title="Pantry inventory">
           <Body>
