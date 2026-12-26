@@ -95,7 +95,52 @@ export async function loadWeeklyReviewContext() {
       const plan = plans.find(({ id }) => id === session.training_plan_id);
       return plan ? [{ ...session, plan }] : [];
     });
-  return { timeZone, candidates };
+  return { timeZone, today, candidates };
+}
+
+/** Persist one athlete-selected move for review. This does not change a session. */
+export async function draftManualMoveProposal(
+  userId: string,
+  candidate: ReviewCandidate,
+  scheduledDate: string,
+  scheduledTime: string | null,
+) {
+  const date = localDateSchema.parse(scheduledDate);
+  const time =
+    scheduledTime === null ? null : databaseTimeSchema.parse(scheduledTime);
+  const weekStart = mondayOf(candidate.scheduled_date);
+  const today = todayInZone(candidate.time_zone);
+  if (
+    date <= today ||
+    date < weekStart ||
+    date >= shiftDate(weekStart, 7) ||
+    (date === candidate.scheduled_date && time === candidate.scheduled_time)
+  ) {
+    throw new Error(
+      "Choose a different future date or time in this workout's week.",
+    );
+  }
+  const { error } = await backend()
+    .from("plan_proposals")
+    .insert({
+      user_id: z.uuid().parse(userId),
+      training_plan_id: candidate.plan.id,
+      week_start: weekStart,
+      base_plan_version: candidate.plan.version,
+      reason: "Athlete-selected weekly schedule change",
+      explanation:
+        "You selected this schedule change. The calendar remains unchanged until you approve it.",
+      changes: [
+        {
+          session_id: candidate.id,
+          patch: { scheduled_date: date, scheduled_time: time },
+        },
+      ],
+    });
+  if (error)
+    throw new Error(
+      "Could not save the proposal. Refresh the plan before retrying.",
+    );
 }
 
 export async function draftRecoveryProposal(

@@ -17,6 +17,9 @@ jest.mock("../planner/PlannerProvider", () => ({
 jest.mock("./WeeklyRecoveryDraft", () => ({
   WeeklyRecoveryDraft: () => null,
 }));
+jest.mock("./ManualWeekMoveDraft", () => ({
+  ManualWeekMoveDraft: () => null,
+}));
 
 const proposal: PlanProposal = {
   id: "proposal",

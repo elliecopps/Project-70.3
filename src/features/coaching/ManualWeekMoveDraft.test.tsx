@@ -1,0 +1,182 @@
+import { fireEvent, render, screen } from "@testing-library/react-native";
+import { ManualWeekMoveDraft } from "./ManualWeekMoveDraft";
+
+const mockLoadContext = jest.fn();
+const mockDraft = jest.fn();
+jest.mock("./planProposals", () => ({
+  loadWeeklyReviewContext: () => mockLoadContext(),
+  draftManualMoveProposal: (...args: unknown[]) => mockDraft(...args),
+}));
+jest.mock("../account/AccountProvider", () => ({
+  useAccount: () => ({ session: { user: { id: "athlete" } } }),
+}));
+const mockPlanner = jest.fn();
+jest.mock("../planner/PlannerProvider", () => ({
+  usePlanner: () => mockPlanner(),
+}));
+
+const candidate = {
+  id: "workout",
+  training_plan_id: "plan",
+  title: "Easy ride",
+  sport: "bike",
+  status: "planned",
+  time_zone: "America/Chicago",
+  scheduled_date: "2027-03-11",
+  scheduled_time: "09:00:00.123456",
+  updated_at: "2027-03-01T09:00:00Z",
+  plan: { id: "plan", name: "My plan", version: 7 },
+};
+
+beforeEach(() => {
+  jest.resetAllMocks();
+  mockPlanner.mockReturnValue({ activities: [], loading: false, error: "" });
+  mockLoadContext.mockResolvedValue({
+    today: "2027-03-07",
+    timeZone: "America/Chicago",
+    candidates: [candidate],
+  });
+});
+
+it("previews an athlete-selected move as a pending proposal without changing the calendar", async () => {
+  const onDraft = jest.fn();
+  const onReconcile = jest.fn().mockResolvedValue(undefined);
+  mockDraft.mockResolvedValue(undefined);
+  await render(
+    <ManualWeekMoveDraft
+      hasPendingProposal={false}
+      onDraft={onDraft}
+      onReconcile={onReconcile}
+    />,
+  );
+  await fireEvent.press(
+    await screen.findByRole("button", { name: /Easy ride/ }),
+  );
+  await fireEvent.changeText(
+    screen.getByLabelText("New local date (YYYY-MM-DD)"),
+    "2027-03-12",
+  );
+  await fireEvent.changeText(
+    screen.getByLabelText("New local time (HH:MM, optional)"),
+    "10:30",
+  );
+  expect(screen.getByText(/Before: 2027-03-11 · 09:00:00.123456/)).toBeTruthy();
+  expect(screen.getByText(/After: 2027-03-12 · 10:30/)).toBeTruthy();
+  await fireEvent.press(
+    screen.getByRole("button", { name: "Save proposal for review" }),
+  );
+
+  expect(mockDraft).toHaveBeenCalledWith(
+    "athlete",
+    candidate,
+    "2027-03-12",
+    "10:30",
+  );
+  expect(onDraft).toHaveBeenCalledTimes(1);
+});
+
+it("preserves the exact existing seconds when moving only the date", async () => {
+  mockDraft.mockResolvedValue(undefined);
+  await render(
+    <ManualWeekMoveDraft
+      hasPendingProposal={false}
+      onDraft={jest.fn()}
+      onReconcile={jest.fn().mockResolvedValue(false)}
+    />,
+  );
+  await fireEvent.press(
+    await screen.findByRole("button", { name: /Easy ride/ }),
+  );
+  await fireEvent.changeText(
+    screen.getByLabelText("New local date (YYYY-MM-DD)"),
+    "2027-03-12",
+  );
+  await fireEvent.press(
+    screen.getByRole("button", { name: "Save proposal for review" }),
+  );
+  expect(mockDraft).toHaveBeenCalledWith(
+    "athlete",
+    candidate,
+    "2027-03-12",
+    "09:00:00.123456",
+  );
+});
+
+it("rejects a date outside the selected workout week before saving", async () => {
+  await render(
+    <ManualWeekMoveDraft
+      hasPendingProposal={false}
+      onDraft={jest.fn()}
+      onReconcile={jest.fn().mockResolvedValue(undefined)}
+    />,
+  );
+  await fireEvent.press(
+    await screen.findByRole("button", { name: /Easy ride/ }),
+  );
+  await fireEvent.changeText(
+    screen.getByLabelText("New local date (YYYY-MM-DD)"),
+    "2027-03-15",
+  );
+  await fireEvent.press(
+    screen.getByRole("button", { name: "Save proposal for review" }),
+  );
+  expect(
+    await screen.findByText(/future date in the selected workout's week/),
+  ).toBeTruthy();
+  expect(mockDraft).not.toHaveBeenCalled();
+});
+
+it("requires a real date or time change", async () => {
+  await render(
+    <ManualWeekMoveDraft
+      hasPendingProposal={false}
+      onDraft={jest.fn()}
+      onReconcile={jest.fn().mockResolvedValue(false)}
+    />,
+  );
+  await fireEvent.press(
+    await screen.findByRole("button", { name: /Easy ride/ }),
+  );
+  await fireEvent.press(
+    screen.getByRole("button", { name: "Save proposal for review" }),
+  );
+  expect(
+    await screen.findByText(/different date or time before saving/),
+  ).toBeTruthy();
+  expect(mockDraft).not.toHaveBeenCalled();
+});
+
+it("reconciles an uncertain save while retaining the entered move", async () => {
+  const onReconcile = jest.fn().mockResolvedValue(false);
+  mockDraft.mockRejectedValueOnce(new Error("uncertain network response"));
+  await render(
+    <ManualWeekMoveDraft
+      hasPendingProposal={false}
+      onDraft={jest.fn()}
+      onReconcile={onReconcile}
+    />,
+  );
+  await fireEvent.press(
+    await screen.findByRole("button", { name: /Easy ride/ }),
+  );
+  await fireEvent.changeText(
+    screen.getByLabelText("New local date (YYYY-MM-DD)"),
+    "2027-03-12",
+  );
+  await fireEvent.press(
+    screen.getByRole("button", { name: "Save proposal for review" }),
+  );
+
+  expect(
+    await screen.findByLabelText("New local date (YYYY-MM-DD)"),
+  ).toHaveProp("value", "2027-03-12");
+  expect(onReconcile).toHaveBeenCalledTimes(1);
+  expect(
+    screen.getByRole("button", { name: "Save proposal for review" }),
+  ).toBeEnabled();
+  expect(
+    screen.getByText(
+      /No pending proposal was found. Your entered move is still here/,
+    ),
+  ).toBeTruthy();
+});

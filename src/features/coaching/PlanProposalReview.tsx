@@ -3,6 +3,7 @@ import { Action, Field, Notice } from "../../components/ui/Form";
 import { Body, Card } from "../../components/ui/Screen";
 import { usePlanner } from "../planner/PlannerProvider";
 import { WeeklyRecoveryDraft } from "./WeeklyRecoveryDraft";
+import { ManualWeekMoveDraft } from "./ManualWeekMoveDraft";
 import {
   approvePlanProposal,
   loadPlanProposals,
@@ -57,6 +58,12 @@ export function PlanProposalReview() {
     void reload();
   }
 
+  async function reconcileAfterUncertainDraft() {
+    const latest = await loadPlanProposals();
+    setProposals(latest);
+    return latest.some(({ status }) => status === "pending");
+  }
+
   async function submit(value: Decision) {
     setBusy(true);
     setError("");
@@ -103,11 +110,16 @@ export function PlanProposalReview() {
           )}
           {proposal.changes.map(
             ({ session_id, source_snapshot: source, patch }) => {
+              const afterDate = patch.scheduled_date ?? source.scheduled_date;
+              const afterTime =
+                patch.scheduled_time === undefined
+                  ? source.scheduled_time
+                  : patch.scheduled_time;
               return (
                 <Card key={session_id} title={source.title}>
                   <Body>
                     {source.sport} · {source.scheduled_date} ·{" "}
-                    {source.scheduled_time?.slice(0, 5) ?? "No set time"} ·{" "}
+                    {source.scheduled_time ?? "No set time"} ·{" "}
                     {source.time_zone}
                   </Body>
                   {patch.status === "skipped" && (
@@ -118,8 +130,13 @@ export function PlanProposalReview() {
                   )}
                   {patch.scheduled_time !== undefined && (
                     <Body>
-                      Proposed time:{" "}
-                      {patch.scheduled_time?.slice(0, 5) ?? "No set time"}
+                      Proposed time: {patch.scheduled_time ?? "No set time"}
+                    </Body>
+                  )}
+                  {patch.scheduled_date !== undefined && (
+                    <Body>
+                      After: {afterDate} · {afterTime ?? "No set time"} ·{" "}
+                      {source.time_zone}
                     </Body>
                   )}
                 </Card>
@@ -184,21 +201,30 @@ export function PlanProposalReview() {
       ))}
       <Notice>{error}</Notice>
       {!loading && !error && (
-        <WeeklyRecoveryDraft
-          previousReason={
-            proposals.find(({ status }) => status === "rejected")
-              ?.rejection_reason
-          }
-          rejectedSessionIds={proposals
-            .filter(({ status }) => status === "rejected")
-            .flatMap(({ changes }) =>
-              changes.map(({ session_id }) => session_id),
+        <>
+          <ManualWeekMoveDraft
+            hasPendingProposal={proposals.some(
+              ({ status }) => status === "pending",
             )}
-          hasPendingProposal={proposals.some(
-            ({ status }) => status === "pending",
-          )}
-          onDraft={refresh}
-        />
+            onDraft={refresh}
+            onReconcile={reconcileAfterUncertainDraft}
+          />
+          <WeeklyRecoveryDraft
+            previousReason={
+              proposals.find(({ status }) => status === "rejected")
+                ?.rejection_reason
+            }
+            rejectedSessionIds={proposals
+              .filter(({ status }) => status === "rejected")
+              .flatMap(({ changes }) =>
+                changes.map(({ session_id }) => session_id),
+              )}
+            hasPendingProposal={proposals.some(
+              ({ status }) => status === "pending",
+            )}
+            onDraft={refresh}
+          />
+        </>
       )}
       {approved && calendarError ? (
         <>
