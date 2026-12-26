@@ -100,7 +100,6 @@ export async function loadWeeklyReviewContext() {
 
 /** Persist one athlete-selected move for review. This does not change a session. */
 export async function draftManualMoveProposal(
-  userId: string,
   candidate: ReviewCandidate,
   scheduledDate: string,
   scheduledTime: string | null,
@@ -120,27 +119,24 @@ export async function draftManualMoveProposal(
       "Choose a different future date or time in this workout's week.",
     );
   }
-  const { error } = await backend()
-    .from("plan_proposals")
-    .insert({
-      user_id: z.uuid().parse(userId),
-      training_plan_id: candidate.plan.id,
-      week_start: weekStart,
-      base_plan_version: candidate.plan.version,
-      reason: "Athlete-selected weekly schedule change",
-      explanation:
-        "You selected this schedule change. The calendar remains unchanged until you approve it.",
-      changes: [
-        {
-          session_id: candidate.id,
-          patch: { scheduled_date: date, scheduled_time: time },
-        },
-      ],
-    });
-  if (error)
+  const { error } = await backend().rpc("draft_manual_schedule_proposal", {
+    p_plan_id: candidate.plan.id,
+    p_base_version: candidate.plan.version,
+    p_session_id: candidate.id,
+    p_expected_updated_at: candidate.updated_at,
+    p_scheduled_date: date,
+    p_scheduled_time: time,
+  });
+  if (error) {
+    if (error.code === "40001") {
+      throw new Error(
+        "The plan or workout changed. Reload your training before trying again.",
+      );
+    }
     throw new Error(
-      "Could not save the proposal. Refresh the plan before retrying.",
+      "Could not confirm the proposal save. Check pending proposals before trying again.",
     );
+  }
 }
 
 export async function draftRecoveryProposal(

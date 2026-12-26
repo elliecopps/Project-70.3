@@ -116,12 +116,7 @@ export function ManualWeekMoveDraft({
           : enteredTime.data === selected.scheduled_time?.slice(0, 5)
             ? selected.scheduled_time
             : enteredTime.data;
-      await draftManualMoveProposal(
-        session.user.id,
-        selected,
-        parsedDate.data,
-        chosenTime,
-      );
+      await draftManualMoveProposal(selected, parsedDate.data, chosenTime);
       setSelectedId("");
       setDate("");
       setTime("");

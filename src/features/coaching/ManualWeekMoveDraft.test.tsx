@@ -66,12 +66,7 @@ it("previews an athlete-selected move as a pending proposal without changing the
     screen.getByRole("button", { name: "Save proposal for review" }),
   );
 
-  expect(mockDraft).toHaveBeenCalledWith(
-    "athlete",
-    candidate,
-    "2027-03-12",
-    "10:30",
-  );
+  expect(mockDraft).toHaveBeenCalledWith(candidate, "2027-03-12", "10:30");
   expect(onDraft).toHaveBeenCalledTimes(1);
 });
 
@@ -95,7 +90,6 @@ it("preserves the exact existing seconds when moving only the date", async () =>
     screen.getByRole("button", { name: "Save proposal for review" }),
   );
   expect(mockDraft).toHaveBeenCalledWith(
-    "athlete",
     candidate,
     "2027-03-12",
     "09:00:00.123456",
