@@ -79,8 +79,8 @@ export async function loadWeeklyReviewContext() {
       )
       .not("training_plan_id", "is", null)
       .eq("status", "planned")
-      .gt("scheduled_date", today)
-      .lte("scheduled_date", shiftDate(today, 7))
+      .gte("scheduled_date", shiftDate(today, -1))
+      .lte("scheduled_date", shiftDate(today, 9))
       .order("scheduled_date")
       .order("id")
       .limit(50),
@@ -93,9 +93,50 @@ export async function loadWeeklyReviewContext() {
     .parse(sessionsResult.data)
     .flatMap((session) => {
       const plan = plans.find(({ id }) => id === session.training_plan_id);
-      return plan ? [{ ...session, plan }] : [];
+      const localToday = todayInZone(session.time_zone);
+      return plan &&
+        session.scheduled_date > localToday &&
+        session.scheduled_date <= shiftDate(localToday, 7)
+        ? [{ ...session, plan }]
+        : [];
     });
-  return { timeZone, candidates };
+  return { timeZone, today, candidates };
+}
+
+/** Persist one athlete-selected move for review. This does not change a session. */
+export async function draftManualMoveProposal(
+  candidate: ReviewCandidate,
+  scheduledDate: string,
+  scheduledTime: string | null,
+  requestId: string,
+) {
+  const date = localDateSchema.parse(scheduledDate);
+  const time =
+    scheduledTime === null ? null : databaseTimeSchema.parse(scheduledTime);
+  const weekStart = mondayOf(candidate.scheduled_date);
+  const today = todayInZone(candidate.time_zone);
+  if (
+    date <= today ||
+    date < weekStart ||
+    date >= shiftDate(weekStart, 7) ||
+    (date === candidate.scheduled_date && time === candidate.scheduled_time)
+  ) {
+    throw new Error(
+      "Choose a different future date or time in this workout's week.",
+    );
+  }
+  const { error } = await backend().rpc("draft_manual_schedule_proposal", {
+    p_request_id: requestId,
+    p_plan_id: candidate.plan.id,
+    p_base_version: candidate.plan.version,
+    p_session_id: candidate.id,
+    p_expected_updated_at: candidate.updated_at,
+    p_scheduled_date: date,
+    p_scheduled_time: time,
+  });
+  if (error) {
+    throw error;
+  }
 }
 
 export async function draftRecoveryProposal(
@@ -127,15 +168,27 @@ export async function draftRecoveryProposal(
 }
 
 export async function loadPlanProposals() {
-  const { data, error } = await backend()
-    .from("plan_proposals")
-    .select(
-      "id,week_start,base_plan_version,reason,explanation,status,rejection_reason,changes",
-    )
-    .order("created_at", { ascending: false })
-    .limit(20);
-  if (error) throw new Error("Could not load plan proposals.");
-  return z.array(proposalSchema).parse(data);
+  const fields =
+    "id,week_start,base_plan_version,reason,explanation,status,rejection_reason,changes";
+  const [pending, history] = await Promise.all([
+    backend()
+      .from("plan_proposals")
+      .select(fields)
+      .eq("status", "pending")
+      .order("created_at", { ascending: false }),
+    backend()
+      .from("plan_proposals")
+      .select(fields)
+      .neq("status", "pending")
+      .order("created_at", { ascending: false })
+      .limit(20),
+  ]);
+  if (pending.error || history.error)
+    throw new Error("Could not load plan proposals.");
+  const rows = z
+    .array(proposalSchema)
+    .parse([...pending.data, ...history.data]);
+  return [...new Map(rows.map((row) => [row.id, row])).values()];
 }
 
 export async function approvePlanProposal(id: string) {
