@@ -18,6 +18,13 @@ import {
 
 type ReviewContext = Awaited<ReturnType<typeof loadWeeklyReviewContext>>;
 
+function createManualRequestId() {
+  // The key deduplicates retries. The server authorizes by signed-in athlete.
+  const first = Math.random().toString(36).slice(2).padEnd(10, "0");
+  const second = Math.random().toString(36).slice(2).padEnd(10, "0");
+  return `${Date.now().toString(36)}-${first}-${second}`;
+}
+
 export function ManualWeekMoveDraft({
   hasPendingProposal,
   onDraft,
@@ -127,13 +134,7 @@ export function ManualWeekMoveDraft({
         chosenTime,
       ]);
       if (request.current?.details !== details) {
-        // This is a deduplication key only. Authorization is based on the signed-in athlete.
-        request.current = {
-          details,
-          id: [Date.now(), Math.random(), Math.random()]
-            .map((value) => value.toString(36).replace(".", ""))
-            .join("-"),
-        };
+        request.current = { details, id: createManualRequestId() };
       }
       await draftManualMoveProposal(
         selected,
