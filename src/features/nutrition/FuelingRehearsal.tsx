@@ -8,7 +8,10 @@ import {
   loadFuelingRehearsal,
   saveFuelingRehearsal,
 } from "./fuelingRepository";
-import { SavedFuelingRehearsal } from "./fuelingRehearsal";
+import {
+  fuelingRehearsalItemsSchema,
+  SavedFuelingRehearsal,
+} from "./fuelingRehearsal";
 import {
   calculateFuelingEstimate,
   fuelingRehearsalExample,
@@ -156,7 +159,15 @@ export function FuelingRehearsal() {
     setError("");
     try {
       const record = await loadFuelingRehearsal();
-      if (JSON.stringify(record?.items ?? []) === JSON.stringify(drafts)) {
+      if (!record) {
+        setSaved(null);
+        setConflict(null);
+        setDirty(true);
+        setCheckRequired(false);
+        setError(
+          "No saved rehearsal was found. Your edits are preserved and ready to retry.",
+        );
+      } else if (JSON.stringify(record.items) === JSON.stringify(drafts)) {
         setSaved(record);
         setDirty(false);
         setCheckRequired(false);
@@ -177,6 +188,11 @@ export function FuelingRehearsal() {
 
   async function save() {
     if (!connected || loading || busy || checkRequired || exampleLoaded) return;
+    const parsed = fuelingRehearsalItemsSchema.safeParse(drafts);
+    if (!parsed.success) {
+      setError(parsed.error.issues[0]?.message ?? "Check the rehearsal fields.");
+      return;
+    }
     setBusy(true);
     setError("");
     try {
@@ -240,6 +256,7 @@ export function FuelingRehearsal() {
                   setSaved(conflict);
                   setDrafts(conflict.items);
                   setDirty(false);
+                  setExampleLoaded(false);
                   setConflict(null);
                   setCheckRequired(false);
                   setError("");
@@ -266,7 +283,7 @@ export function FuelingRehearsal() {
       <Action
         title="Add product"
         onPress={addItem}
-        disabled={loading || busy}
+        disabled={loading || busy || drafts.length >= 100}
       />
       <Action
         title="Load fictional example"
@@ -299,6 +316,7 @@ export function FuelingRehearsal() {
           <Field
             label="Product"
             value={draft.product}
+            maxLength={200}
             onChangeText={(product) => update(draft.id, { product })}
             editable={!loading && !busy}
           />
@@ -321,6 +339,7 @@ export function FuelingRehearsal() {
           <Field
             label="Label carbohydrate (g per serving)"
             value={draft.labelGrams}
+            maxLength={40}
             keyboardType="decimal-pad"
             onChangeText={(labelGrams) => update(draft.id, { labelGrams })}
             editable={!loading && !busy}
@@ -328,12 +347,14 @@ export function FuelingRehearsal() {
           <Field
             label="Label source (for example, package label)"
             value={draft.labelSource}
+            maxLength={200}
             onChangeText={(labelSource) => update(draft.id, { labelSource })}
             editable={!loading && !busy}
           />
           <Field
             label="Planned servings"
             value={draft.plannedServings}
+            maxLength={40}
             keyboardType="decimal-pad"
             onChangeText={(plannedServings) =>
               update(draft.id, { plannedServings })
@@ -343,6 +364,7 @@ export function FuelingRehearsal() {
           <Field
             label="Planned time (minutes)"
             value={draft.plannedTime}
+            maxLength={40}
             keyboardType="decimal-pad"
             onChangeText={(plannedTime) => update(draft.id, { plannedTime })}
             editable={!loading && !busy}
@@ -350,6 +372,7 @@ export function FuelingRehearsal() {
           <Field
             label="Actual time (minutes; blank if unknown)"
             value={draft.actualTime}
+            maxLength={40}
             keyboardType="decimal-pad"
             onChangeText={(actualTime) => update(draft.id, { actualTime })}
             editable={!loading && !busy}
@@ -357,6 +380,7 @@ export function FuelingRehearsal() {
           <Field
             label="Consumed servings (0 if skipped; blank if unknown)"
             value={draft.consumedServings}
+            maxLength={40}
             keyboardType="decimal-pad"
             onChangeText={(consumedServings) =>
               update(draft.id, { consumedServings })
