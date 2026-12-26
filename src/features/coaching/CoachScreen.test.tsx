@@ -17,6 +17,8 @@ const mockLoadMessages = jest.fn();
 const mockRetryReply = jest.fn();
 const mockSaveContext = jest.fn();
 const mockRevoke = jest.fn();
+const mockLoadActivePosition = jest.fn();
+const mockSavePosition = jest.fn();
 
 jest.mock("./repository", () => ({
   loadCoachingConsent: (...args: unknown[]) => mockLoadConsent(...args),
@@ -30,6 +32,9 @@ jest.mock("./repository", () => ({
   retryCoachReply: (...args: unknown[]) => mockRetryReply(...args),
   saveCoachingContext: (...args: unknown[]) => mockSaveContext(...args),
   revokeCoachingConsent: (...args: unknown[]) => mockRevoke(...args),
+  loadActiveTrainingPosition: (...args: unknown[]) =>
+    mockLoadActivePosition(...args),
+  saveActiveTrainingPosition: (...args: unknown[]) => mockSavePosition(...args),
 }));
 
 const conversation = {
@@ -85,6 +90,9 @@ beforeEach(() => {
   mockRetryReply.mockReset();
   mockSaveContext.mockReset();
   mockRevoke.mockReset();
+  mockLoadActivePosition.mockReset();
+  mockSavePosition.mockReset();
+  mockLoadActivePosition.mockResolvedValue({ plan: null, position: null });
   mockLoadConsent.mockResolvedValue(null);
   mockLoadContext.mockResolvedValue({
     experience_and_baseline: "",

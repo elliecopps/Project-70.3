@@ -10,6 +10,11 @@ import {
   conversationSchema,
   CoachingConversation,
 } from "./schema";
+import {
+  trainingPositionSchema,
+  TrainingPosition,
+  TrainingPositionInput,
+} from "./trainingPosition";
 
 const consentVersion = "coach-ai-v1" as const;
 const topicTitles: Record<CoachingTopic, string> = {
@@ -23,6 +28,69 @@ async function ownerId() {
   const { data, error } = await backend().auth.getUser();
   if (error || !data.user) throw new Error("Sign in again to continue.");
   return data.user.id;
+}
+
+export async function loadActiveTrainingPosition(): Promise<{
+  plan: { id: string; name: string; version: number } | null;
+  position: TrainingPosition | null;
+}> {
+  const userId = await ownerId();
+  const { data: plans, error: planError } = await backend()
+    .from("training_plans")
+    .select("id,name,version")
+    .eq("user_id", userId)
+    .eq("status", "active")
+    .order("created_at", { ascending: false })
+    .limit(2);
+  if (planError) throw new Error("Could not load your active training plan.");
+  if (!plans?.length) return { plan: null, position: null };
+  if (plans.length > 1)
+    throw new Error("More than one active plan needs review.");
+  const plan = z
+    .object({
+      id: z.uuid(),
+      name: z.string(),
+      version: z.number().int().positive(),
+    })
+    .parse(plans[0]);
+  const { data, error } = await backend()
+    .from("training_plan_positions")
+    .select("*")
+    .eq("user_id", userId)
+    .eq("training_plan_id", plan.id)
+    .maybeSingle();
+  if (error) throw new Error("Could not load your confirmed plan position.");
+  return { plan, position: data ? trainingPositionSchema.parse(data) : null };
+}
+
+export async function saveActiveTrainingPosition(
+  planId: string,
+  value: TrainingPositionInput,
+  expectedUpdatedAt: string | null,
+) {
+  const userId = await ownerId();
+  const input = {
+    p_training_plan_id: z.uuid().parse(planId),
+    p_phase: value.phase,
+    p_anchor_date: value.anchor_date,
+    p_anchor_week_number: value.anchor_week_number,
+    p_expected_updated_at: expectedUpdatedAt,
+  };
+  const { data, error } = await backend().rpc(
+    "save_training_plan_position",
+    input,
+  );
+  if (error) {
+    if (error.code === "40001")
+      throw new Error(
+        "Your plan position changed elsewhere. Reload it and review before saving again.",
+      );
+    throw new Error("Could not save your confirmed plan position.");
+  }
+  const position = trainingPositionSchema.parse(data);
+  if (position.user_id !== userId || position.training_plan_id !== planId)
+    throw new Error("The saved plan position could not be verified.");
+  return position;
 }
 
 export async function loadCoachingConsent() {
