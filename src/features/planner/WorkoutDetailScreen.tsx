@@ -205,7 +205,6 @@ function OwnedDetail({ id }: { id: string }) {
         />
       )}
       <WorkoutExport
-        key={session.id}
         session={session}
         disabled={recording || loading || Boolean(error)}
       />
