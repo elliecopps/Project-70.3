@@ -2,6 +2,8 @@
 
 A planned workout is a prescription with ordered steps. An activity file is a record of what happened. The app keeps those as separate records. An athlete can confirm a match after reviewing an imported activity in Progress.
 
+The [owner test guide](device-owner-test-guide.md) has a sample activity file, hosted Supabase checks, and provider access requirements.
+
 ## Test the manual workflow
 
 1. Apply the activity-source migrations `20261229000100` and `20261229000200` to the test Supabase project. Sign in using the app's existing Supabase configuration. No Garmin, Strava, or OpenAI key is needed for these file workflows.

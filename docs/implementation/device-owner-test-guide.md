@@ -4,14 +4,14 @@ This guide separates checks that can run with the current app from checks that n
 
 ## Status at this review
 
-| Area | Status | What is established |
-| --- | --- | --- |
-| Manual activity import | **Available; hosted test pending** | The app parses one `.fit` or `.tcx` activity up to 10 MB, asks the athlete to review its summary, and saves the summary. It discards the source file and GPS points. |
-| Planned workout file | **Available; physical-device test pending** | On web, eligible run and bike sessions can download a FIT workout. This does not deliver it to Garmin Connect or the watch. |
-| Garmin Connect sync | **Not implemented; partner approval pending** | No Garmin OAuth, Garmin API calls, or automatic watch delivery exists. Garmin Training API access and approval are prerequisites for evaluating that route. |
-| Strava connection | **Not implemented; current rules unverified** | No Strava OAuth, activity polling, webhook, or provider token storage exists. The official developer and terms pages could not be fetched from this environment (HTTP tunnel 403). |
-| Device behavior | **Pending** | No Forerunner 255 has been used to validate transfer, workout display, or execution. Do not infer direct file transfer steps from the general Garmin manuals index. |
-| Provider data in AI | **Not enabled** | Current coach context excludes imported activities. Do not add Strava or Garmin data to AI requests until provider terms, athlete consent, retention, and permitted AI use have been reviewed against accessible current terms. |
+| Area                   | Status                                        | What is established                                                                                                                                                                                                             |
+| ---------------------- | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Manual activity import | **Available; hosted test pending**            | The app parses one `.fit` or `.tcx` activity up to 10 MB, asks the athlete to review its summary, and saves the summary. It discards the source file and GPS points.                                                            |
+| Planned workout file   | **Available; physical-device test pending**   | On web, eligible run and bike sessions can download a FIT workout. This does not deliver it to Garmin Connect or the watch.                                                                                                     |
+| Garmin Connect sync    | **Not implemented; partner approval pending** | No Garmin OAuth, Garmin API calls, or automatic watch delivery exists. Garmin Training API access and approval are prerequisites for evaluating that route.                                                                     |
+| Strava connection      | **Not implemented; current rules unverified** | No Strava OAuth, activity polling, webhook, or provider token storage exists. The official developer and terms pages could not be fetched from this environment (HTTP tunnel 403).                                              |
+| Device behavior        | **Pending**                                   | No Forerunner 255 has been used to validate transfer, workout display, or execution. Do not infer direct file transfer steps from the general Garmin manuals index.                                                             |
+| Provider data in AI    | **Not enabled**                               | Current coach context excludes imported activities. Do not add Strava or Garmin data to AI requests until provider terms, athlete consent, retention, and permitted AI use have been reviewed against accessible current terms. |
 
 ## What can run now with synthetic data
 
@@ -40,7 +40,7 @@ Use fabricated activity data only. Do not use an athlete's exported activity, ro
 5. Choose the file. Check sport, start time, 1,200 seconds, 3,000 m, and display timezone. Save it and confirm it appears as an unlinked activity. Review and confirm any planned-session match separately.
 6. Import the same file again. Confirm the app reports an existing activity rather than creating a duplicate. Change a summary value in the file while keeping the same sport and start; confirm the conflict is surfaced for review rather than silently overwriting the saved activity.
 7. For ownership checks, create a second test athlete and confirm it cannot see the first account's activity. Do not use shared browser sessions; sign out fully between accounts.
-8. Create a planned run with explicit time- or distance-based steps and use **Download Garmin FIT workout** in a web browser. Confirm a `.fit` download is produced. This verifies file generation only, not transfer or compatibility with a watch.
+8. Create a planned run with explicit time- or distance-based steps and use **Download Garmin FIT workout** in a web browser. Confirm a `.fit` download is produced. Select that download in the Progress importer and confirm it rejects a planned workout file. Physical transfer and compatibility are checked separately below.
 
 The activity import currently accepts one running, cycling, or swimming activity per FIT/TCX file; GPX and multisport are unsupported. FIT elapsed time includes pauses. TCX time sums recorded lap times. Planned workout export is limited to run and bike sessions with at most 50 steps, each having exactly one explicit duration or distance. Positive rest is rejected. Targets are open; pace, heart rate, and power are not inferred. See [device workflows](m4-device-workflows.md) and [FIT export details](garmin-fit-export.md).
 
