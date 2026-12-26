@@ -9,6 +9,8 @@ import {
   draftRecoveryProposal,
   loadWeeklyReviewContext,
 } from "./planProposals";
+import { loadCoachingContext } from "./repository";
+import { RecentTrainingEvidence } from "./RecentTrainingEvidence";
 import { buildWeeklyReview, WeeklyReviewWeek } from "./weeklyReview";
 
 type ReviewContext = Awaited<ReturnType<typeof loadWeeklyReviewContext>>;
@@ -32,11 +34,27 @@ export function WeeklyRecoveryDraft({
     error: trainingError,
   } = usePlanner();
   const [review, setReview] = useState<ReviewContext>();
+  const [baseline, setBaseline] = useState<string | null>();
+  const [baselineAttempt, setBaselineAttempt] = useState(0);
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
   const [busy, setBusy] = useState(false);
   const [selectedId, setSelectedId] = useState("");
   const [recoveryContext, setRecoveryContext] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    void loadCoachingContext()
+      .then((context) => {
+        if (active) setBaseline(context.experience_and_baseline);
+      })
+      .catch(() => {
+        if (active) setBaseline(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [baselineAttempt]);
 
   useEffect(() => {
     let active = true;
@@ -181,65 +199,79 @@ export function WeeklyRecoveryDraft({
   }
 
   return (
-    <Card title="Training check-in">
-      {analysis.followUpQuestions.slice(0, 3).map((question) => (
-        <Body key={question}>{question}</Body>
-      ))}
-      {suggested.length === 0 ? (
-        <Body>
-          Log optional fatigue and pace feedback with workouts to help the coach
-          spot patterns.
-        </Body>
-      ) : (
-        <>
-          {suggested.map(({ weekStart, kind, summary }) => (
-            <Body key={`${weekStart}-${kind}`}>
-              Week of {weekStart}: {summary}
-            </Body>
-          ))}
+    <>
+      <RecentTrainingEvidence
+        activities={activities}
+        sessions={sessions}
+        thisWeek={thisWeek}
+        timeZone={timeZone}
+        baseline={baseline}
+        refreshBaseline={() => {
+          setBaseline(undefined);
+          setBaselineAttempt((value) => value + 1);
+        }}
+        busy={busy}
+      />
+      <Card title="Training check-in">
+        {analysis.followUpQuestions.slice(0, 3).map((question) => (
+          <Body key={question}>{question}</Body>
+        ))}
+        {suggested.length === 0 ? (
           <Body>
-            One option is extra recovery. If you want to consider it, choose one
-            lower priority workout you can skip.
+            Log optional fatigue and pace feedback with workouts to help the
+            coach spot patterns.
           </Body>
-          {previousReason && (
-            <Body>Your last rejection reason: {previousReason}</Body>
-          )}
-          {hasPendingProposal ? (
-            <Body>Review the open proposal before preparing another.</Body>
-          ) : available.length === 0 ? (
+        ) : (
+          <>
+            {suggested.map(({ weekStart, kind, summary }) => (
+              <Body key={`${weekStart}-${kind}`}>
+                Week of {weekStart}: {summary}
+              </Body>
+            ))}
             <Body>
-              No new workout options are available on your active plans in the
-              next seven days.
+              One option is extra recovery. If you want to consider it, choose
+              one lower priority workout you can skip.
             </Body>
-          ) : (
-            <>
-              <Field
-                label="What changed in your recovery or schedule?"
-                value={recoveryContext}
-                onChangeText={setRecoveryContext}
-                maxLength={1000}
-                multiline
-                editable={!busy}
-              />
-              {available.map((candidate) => (
-                <Action
-                  key={candidate.id}
-                  title={`${candidate.title} · ${candidate.scheduled_date} · ${candidate.plan.name}`}
-                  selected={selectedId === candidate.id}
-                  onPress={() => setSelectedId(candidate.id)}
-                  disabled={busy}
+            {previousReason && (
+              <Body>Your last rejection reason: {previousReason}</Body>
+            )}
+            {hasPendingProposal ? (
+              <Body>Review the open proposal before preparing another.</Body>
+            ) : available.length === 0 ? (
+              <Body>
+                No new workout options are available on your active plans in the
+                next seven days.
+              </Body>
+            ) : (
+              <>
+                <Field
+                  label="What changed in your recovery or schedule?"
+                  value={recoveryContext}
+                  onChangeText={setRecoveryContext}
+                  maxLength={1000}
+                  multiline
+                  editable={!busy}
                 />
-              ))}
-              <Action
-                title="Draft recovery change"
-                onPress={() => void draft()}
-                disabled={busy || !selected || !recoveryContext.trim()}
-              />
-            </>
-          )}
-        </>
-      )}
-      <Notice>{error}</Notice>
-    </Card>
+                {available.map((candidate) => (
+                  <Action
+                    key={candidate.id}
+                    title={`${candidate.title} · ${candidate.scheduled_date} · ${candidate.plan.name}`}
+                    selected={selectedId === candidate.id}
+                    onPress={() => setSelectedId(candidate.id)}
+                    disabled={busy}
+                  />
+                ))}
+                <Action
+                  title="Draft recovery change"
+                  onPress={() => void draft()}
+                  disabled={busy || !selected || !recoveryContext.trim()}
+                />
+              </>
+            )}
+          </>
+        )}
+        <Notice>{error}</Notice>
+      </Card>
+    </>
   );
 }
