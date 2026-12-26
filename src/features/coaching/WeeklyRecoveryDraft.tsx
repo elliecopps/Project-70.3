@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Action, Field, Notice } from "../../components/ui/Form";
 import { Body, Card } from "../../components/ui/Screen";
 import { useAccount } from "../account/AccountProvider";
+import { weeklyTrainingRecord } from "../planner/activities";
 import { usePlanner } from "../planner/PlannerProvider";
 import { mondayOf, shiftDate, todayInZone } from "../planner/schema";
 import {
@@ -82,33 +83,20 @@ export function WeeklyRecoveryDraft({
   const today = todayInZone(timeZone, now);
   const thisWeek = mondayOf(today);
   const lastWeek = shiftDate(thisWeek, -7);
-  const recorded = activities.flatMap((activity) => {
-    const started = new Date(activity.started_at);
-    return started <= now
-      ? [{ activity, date: todayInZone(timeZone, started) }]
-      : [];
-  });
-  const linkedBySession = new Map(
-    recorded.flatMap(({ activity }) =>
-      activity.planned_session_id
-        ? [[activity.planned_session_id, activity] as const]
-        : [],
-    ),
+  const recorded = activities.filter(
+    (activity) => new Date(activity.started_at) <= now,
   );
   const analysis = buildWeeklyReview({
     weeks: [lastWeek, thisWeek].map((weekStart) => {
-      const weekEnd = shiftDate(weekStart, 7);
-      const weekSessions = sessions.filter(
-        ({ scheduled_date }) =>
-          scheduled_date >= weekStart && scheduled_date < weekEnd,
-      );
-      const weekActivities = recorded
-        .filter(({ date }) => date >= weekStart && date < weekEnd)
-        .map(({ activity }) => activity);
+      const {
+        sessions: weekSessions,
+        activities: weekActivities,
+        unlinkedActivities,
+      } = weeklyTrainingRecord(sessions, recorded, weekStart, timeZone);
       return {
         weekStart,
         asOfDate: today,
-        plannedSessions: weekSessions.map((item) => ({
+        plannedSessions: weekSessions.map(({ session: item }) => ({
           id: item.id,
           title: item.title,
           sport: item.sport,
@@ -117,8 +105,7 @@ export function WeeklyRecoveryDraft({
         })),
         outcomes: weekSessions.flatMap<
           NonNullable<WeeklyReviewWeek["outcomes"]>[number]
-        >((item) => {
-          const actual = linkedBySession.get(item.id);
+        >(({ session: item, activity: actual }) => {
           if (actual)
             return [
               {
@@ -137,9 +124,7 @@ export function WeeklyRecoveryDraft({
               ]
             : [];
         }),
-        unlinkedActivities: weekActivities.filter(
-          (item) => !item.planned_session_id,
-        ),
+        unlinkedActivities,
         fatigueReports: weekActivities.map((item) => ({
           id: item.id,
           status: item.reported_fatigue ?? null,

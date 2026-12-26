@@ -3,6 +3,7 @@ import {
   activityInputSchema,
   recordImportedActivity,
   weeklyTotals,
+  weeklyTrainingRecord,
 } from "./activities";
 import { SessionRow } from "./schema";
 jest.mock("../../lib/supabase", () => ({ backend: jest.fn() }));
@@ -46,6 +47,27 @@ it("totals actual records separately, retaining unknown distances and timezone b
     "2027-01-04",
     "America/Chicago",
   )[0];
+  const week = "2027-01-04";
+  const zone = "America/Chicago";
+  const precedingSunday = {
+    ...activity,
+    id: "preceding-sunday",
+    planned_session_id: null,
+    started_at: "2027-01-04T01:00:00Z",
+  };
+  const unlinked = { ...activity, planned_session_id: null };
+  expect(weeklyTrainingRecord(sessions, [activity], week, zone)).toEqual({
+    sessions: [{ session: sessions[0], activity }],
+    activities: [activity],
+    unlinkedActivities: [],
+  });
+  expect(
+    weeklyTrainingRecord(sessions, [precedingSunday, unlinked], week, zone),
+  ).toEqual({
+    sessions: [{ session: sessions[0], activity: undefined }],
+    activities: [unlinked],
+    unlinkedActivities: [unlinked],
+  });
   expect(swim).toMatchObject({
     plannedMeters: 200,
     plannedSeconds: 480,

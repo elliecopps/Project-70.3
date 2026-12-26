@@ -2,7 +2,7 @@ import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { Action } from "../../components/ui/Form";
 import { Body, Card } from "../../components/ui/Screen";
-import { weeklyTotals } from "./activities";
+import { weeklyTotals, weeklyTrainingRecord } from "./activities";
 import { usePlanner } from "./PlannerProvider";
 import { mondayOf, shiftDate, todayInZone } from "./schema";
 
@@ -126,7 +126,9 @@ export function WeeklyComparison() {
   const { sessions, activities } = usePlanner();
   const [week, setWeek] = useState(mondayOf(todayInZone(deviceZone())));
   const [metric, setMetric] = useState<Metric>("time");
-  const totals = weeklyTotals(sessions, activities, week, deviceZone());
+  const zone = deviceZone();
+  const totals = weeklyTotals(sessions, activities, week, zone);
+  const record = weeklyTrainingRecord(sessions, activities, week, zone);
 
   return (
     <Card title="Weekly comparison">
@@ -201,6 +203,59 @@ export function WeeklyComparison() {
           </View>
         );
       })}
+      {record.sessions.length > 0 && (
+        <>
+          <Text accessibilityRole="header" style={styles.range}>
+            Workout record
+          </Text>
+          {[...record.sessions]
+            .sort(
+              (a, b) =>
+                a.session.scheduled_date.localeCompare(
+                  b.session.scheduled_date,
+                ) ||
+                (a.session.scheduled_time ?? "").localeCompare(
+                  b.session.scheduled_time ?? "",
+                ),
+            )
+            .map(({ session, activity }) => (
+              <Body key={session.id}>
+                {session.scheduled_date} · {session.title} ·{" "}
+                {session.status === "skipped" && "Marked skipped"}
+                {session.status === "skipped" && activity && " · "}
+                {activity
+                  ? "Activity linked"
+                  : session.status === "planned" && "No confirmed activity"}
+                {activity && (
+                  <>
+                    {" · "}
+                    {formatDuration(activity.elapsed_seconds)}{" "}
+                    {activity.source === "tcx"
+                      ? "recorded lap time (TCX)"
+                      : activity.source === "fit"
+                        ? "elapsed (FIT)"
+                        : "reported (manual)"}
+                    {" · Recorded "}
+                    {todayInZone(zone, new Date(activity.started_at))}
+                  </>
+                )}
+              </Body>
+            ))}
+        </>
+      )}
+      {record.unlinkedActivities.length > 0 && (
+        <Body>
+          {record.unlinkedActivities.length === 1
+            ? "1 unlinked activity is included in the sport totals."
+            : `${record.unlinkedActivities.length} unlinked activities are included in the sport totals.`}
+        </Body>
+      )}
+      {metric === "time" && (
+        <Body>
+          Recorded time combines FIT elapsed time, TCX recorded lap time, and
+          manually reported time.
+        </Body>
+      )}
       <Body>
         Each sport uses its own scale; zero plans have no marker. Planned
         metrics sum only entered step values and repeats. Missing values and

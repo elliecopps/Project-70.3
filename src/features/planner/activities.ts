@@ -118,6 +118,47 @@ export async function unlinkActivityFromSession(
   if (error) throw error;
   return activitySchema.parse(data);
 }
+export function activitiesInWeek(
+  activities: Activity[],
+  week: string,
+  zone: string,
+) {
+  const end = shiftDate(week, 7);
+  return activities.filter((activity) => {
+    const day = todayInZone(zone, new Date(activity.started_at));
+    return day >= week && day < end;
+  });
+}
+
+export function weeklyTrainingRecord(
+  sessions: SessionRow[],
+  activities: Activity[],
+  week: string,
+  zone: string,
+) {
+  const end = shiftDate(week, 7);
+  const linked = new Map(
+    activities.flatMap((activity) =>
+      activity.planned_session_id
+        ? [[activity.planned_session_id, activity] as const]
+        : [],
+    ),
+  );
+  const weekActivities = activitiesInWeek(activities, week, zone);
+  return {
+    sessions: sessions
+      .filter(
+        (session) =>
+          session.scheduled_date >= week && session.scheduled_date < end,
+      )
+      .map((session) => ({ session, activity: linked.get(session.id) })),
+    activities: weekActivities,
+    unlinkedActivities: weekActivities.filter(
+      (activity) => activity.planned_session_id === null,
+    ),
+  };
+}
+
 export function weeklyTotals(
   sessions: SessionRow[],
   activities: Activity[],
@@ -125,6 +166,7 @@ export function weeklyTotals(
   zone: string,
 ) {
   const end = shiftDate(week, 7);
+  const weekActivities = activitiesInWeek(activities, week, zone);
   return sportSchema.options.map((sport) => {
     const planned = sessions.filter(
       (s) =>
@@ -133,10 +175,9 @@ export function weeklyTotals(
         s.scheduled_date >= week &&
         s.scheduled_date < end,
     );
-    const actual = activities.filter((a) => {
-      const day = todayInZone(zone, new Date(a.started_at));
-      return a.sport === sport && day >= week && day < end;
-    });
+    const actual = weekActivities.filter(
+      (activity) => activity.sport === sport,
+    );
     return {
       sport,
       plannedCount: planned.length,
