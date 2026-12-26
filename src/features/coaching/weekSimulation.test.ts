@@ -227,3 +227,20 @@ it.each([
     ).toBe("ready");
   },
 );
+
+it("catches a half-hour clock repeat in the workout's planning timezone", () => {
+  const timeZone = "Australia/Lord_Howe";
+  const date = "2027-04-04";
+  const input = {
+    ...base,
+    timeZone,
+    weekStart: "2027-03-29",
+    asOfDate: "2027-03-28",
+    workouts: [workout("run", "run", date, { time_zone: timeZone })],
+    eligible: { run: [slot(date, "01:45")] },
+  };
+  expect(simulateWeek(input).issues[0]?.reason).toMatch(/clock change/);
+  expect(
+    simulateWeek({ ...input, eligible: { run: [slot(date, "02:10")] } }).status,
+  ).toBe("ready");
+});
