@@ -6,6 +6,7 @@ import {
   deleteActivity,
   linkActivityToSession,
   unlinkActivityFromSession,
+  updateActivityFeedback,
 } from "./activities";
 import { SessionRow, todayInZone } from "./schema";
 import { usePlanner } from "./PlannerProvider";
@@ -19,6 +20,30 @@ export function ActivityRecord({ activity: a }: { activity: Activity }) {
   const [confirmUnlink, setConfirmUnlink] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
+  const [fatigue, setFatigue] = useState(a.reported_fatigue ?? null);
+  const [paceTarget, setPaceTarget] = useState(a.reported_pace_target ?? null);
+  const [effort, setEffort] = useState(a.reported_effort ?? null);
+  const [discomfort, setDiscomfort] = useState(a.reported_discomfort ?? null);
+  const [feedbackBaseline, setFeedbackBaseline] = useState({
+    reported_fatigue: a.reported_fatigue ?? null,
+    reported_pace_target: a.reported_pace_target ?? null,
+    reported_effort: a.reported_effort ?? null,
+    reported_discomfort: a.reported_discomfort ?? null,
+  });
+  function openFeedback() {
+    setFatigue(a.reported_fatigue ?? null);
+    setPaceTarget(a.reported_pace_target ?? null);
+    setEffort(a.reported_effort ?? null);
+    setDiscomfort(a.reported_discomfort ?? null);
+    setFeedbackBaseline({
+      reported_fatigue: a.reported_fatigue ?? null,
+      reported_pace_target: a.reported_pace_target ?? null,
+      reported_effort: a.reported_effort ?? null,
+      reported_discomfort: a.reported_discomfort ?? null,
+    });
+    setFeedbackOpen(true);
+  }
   const localDateForSession = (session: SessionRow) =>
     todayInZone(session.time_zone, new Date(a.started_at));
   const candidates = reviewOpen
@@ -99,6 +124,32 @@ export function ActivityRecord({ activity: a }: { activity: Activity }) {
       setBusy(false);
     }
   }
+  async function saveFeedback() {
+    setBusy(true);
+    setError("");
+    try {
+      const saved = await updateActivityFeedback(
+        a.id,
+        {
+          reported_fatigue: fatigue,
+          reported_pace_target: paceTarget,
+          reported_effort: effort,
+          reported_discomfort: discomfort,
+        },
+        {
+          ...feedbackBaseline,
+        },
+      );
+      setActivity(saved);
+      setFeedbackOpen(false);
+    } catch {
+      setError(
+        "Could not save workout feedback. Your answers are retained; retry or refresh to check whether they saved.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
   return (
     <Card title={`${a.sport} · ${a.started_at}`}>
       <Body>
@@ -109,9 +160,152 @@ export function ActivityRecord({ activity: a }: { activity: Activity }) {
         · {a.time_zone}
       </Body>
       {a.source !== "manual" && (
-        <Body>Imported {a.source.toUpperCase()} summary</Body>
+        <Body>
+          Imported {a.source.toUpperCase()} summary · elapsed time includes
+          pauses for FIT; TCX time sums recorded lap times.
+        </Body>
+      )}
+      {!a.planned_session_id && (
+        <Body>
+          Match rationale: suggestions use sport and the activity start date in
+          the planned workout timezone. Start date here:{" "}
+          {todayInZone(a.time_zone, new Date(a.started_at))} ({a.time_zone}).
+        </Body>
       )}
       {a.notes && <Body>{a.notes}</Body>}
+      <Body>
+        Workout feedback: {a.reported_fatigue ?? "not recorded"} ·{" "}
+        {a.reported_pace_target ?? "pace not recorded"} ·{" "}
+        {a.reported_effort ?? "effort not recorded"} ·{" "}
+        {a.reported_discomfort ?? "discomfort not recorded"}
+      </Body>
+      <Action
+        title={
+          feedbackOpen
+            ? "Edit workout feedback"
+            : "Add or edit workout feedback"
+        }
+        onPress={openFeedback}
+        disabled={busy || feedbackOpen}
+      />
+      {feedbackOpen && (
+        <>
+          <Body>Optional workout feedback</Body>
+          <Body>How tired did you feel?</Body>
+          <Action
+            title="Usual fatigue"
+            selected={fatigue === "usual"}
+            onPress={() => setFatigue(fatigue === "usual" ? null : "usual")}
+            disabled={busy}
+          />
+          <Action
+            title="Unusually tired"
+            selected={fatigue === "unusually_tired"}
+            onPress={() =>
+              setFatigue(
+                fatigue === "unusually_tired" ? null : "unusually_tired",
+              )
+            }
+            disabled={busy}
+          />
+          <Body>How did you do against your pace target?</Body>
+          <Action
+            title="Met pace target"
+            selected={paceTarget === "met"}
+            onPress={() => setPaceTarget(paceTarget === "met" ? null : "met")}
+            disabled={busy}
+          />
+          <Action
+            title="Missed pace target"
+            selected={paceTarget === "missed"}
+            onPress={() =>
+              setPaceTarget(paceTarget === "missed" ? null : "missed")
+            }
+            disabled={busy}
+          />
+          <Action
+            title="No pace target"
+            selected={paceTarget === "no_target"}
+            onPress={() =>
+              setPaceTarget(paceTarget === "no_target" ? null : "no_target")
+            }
+            disabled={busy}
+          />
+          <Body>How did the effort compare with what you expected?</Body>
+          <Action
+            title="Easier than expected"
+            selected={effort === "easier"}
+            onPress={() => setEffort(effort === "easier" ? null : "easier")}
+            disabled={busy}
+          />
+          <Action
+            title="As expected"
+            selected={effort === "as_expected"}
+            onPress={() =>
+              setEffort(effort === "as_expected" ? null : "as_expected")
+            }
+            disabled={busy}
+          />
+          <Action
+            title="Harder than expected"
+            selected={effort === "harder"}
+            onPress={() => setEffort(effort === "harder" ? null : "harder")}
+            disabled={busy}
+          />
+          <Body>Did you have discomfort?</Body>
+          <Action
+            title="No discomfort"
+            selected={discomfort === "none"}
+            onPress={() => setDiscomfort(discomfort === "none" ? null : "none")}
+            disabled={busy}
+          />
+          <Action
+            title="Mild discomfort"
+            selected={discomfort === "mild"}
+            onPress={() => setDiscomfort(discomfort === "mild" ? null : "mild")}
+            disabled={busy}
+          />
+          <Action
+            title="Moderate discomfort"
+            selected={discomfort === "moderate"}
+            onPress={() =>
+              setDiscomfort(discomfort === "moderate" ? null : "moderate")
+            }
+            disabled={busy}
+          />
+          <Action
+            title="Severe discomfort"
+            selected={discomfort === "severe"}
+            onPress={() =>
+              setDiscomfort(discomfort === "severe" ? null : "severe")
+            }
+            disabled={busy}
+          />
+          <Action
+            title="Save workout feedback"
+            onPress={() => void saveFeedback()}
+            disabled={busy}
+          />
+          <Action
+            title="Cancel feedback"
+            onPress={() => {
+              setFatigue(a.reported_fatigue ?? null);
+              setPaceTarget(a.reported_pace_target ?? null);
+              setEffort(a.reported_effort ?? null);
+              setDiscomfort(a.reported_discomfort ?? null);
+              setFeedbackBaseline({
+                reported_fatigue: a.reported_fatigue ?? null,
+                reported_pace_target: a.reported_pace_target ?? null,
+                reported_effort: a.reported_effort ?? null,
+                reported_discomfort: a.reported_discomfort ?? null,
+              });
+              setFeedbackOpen(false);
+              setError("");
+            }}
+            disabled={busy}
+          />
+        </>
+      )}
       {a.planned_session_id ? (
         <>
           <Body>
