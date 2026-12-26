@@ -4,16 +4,15 @@ import { Action, Notice } from "../../components/ui/Form";
 import { Body, Card } from "../../components/ui/Screen";
 import { usePlanner } from "./PlannerProvider";
 import { activityInputSchema, recordImportedActivity } from "./activities";
-import { TcxSummary } from "./tcx";
-import { readTcxAsset } from "./tcxFile";
+import { readActivityFile, type ActivityFileSummary } from "./activityFile";
 
 function displayZone(): string {
   return Intl.DateTimeFormat().resolvedOptions().timeZone;
 }
 
-export function TcxImport() {
+export function ActivityFileImport() {
   const { setActivity } = usePlanner();
-  const [summary, setSummary] = useState<TcxSummary | null>(null);
+  const [summary, setSummary] = useState<ActivityFileSummary | null>(null);
   const [timeZone, setTimeZone] = useState(displayZone());
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -24,19 +23,14 @@ export function TcxImport() {
     setMessage("");
     try {
       const result = await DocumentPicker.getDocumentAsync({
-        type: [
-          "application/vnd.garmin.tcx+xml",
-          "application/xml",
-          "text/xml",
-          "application/octet-stream",
-        ],
+        type: "*/*",
         copyToCacheDirectory: true,
         base64: false,
         multiple: false,
       });
       if (result.canceled) return;
       setSummary(null);
-      setSummary(await readTcxAsset(result.assets[0]));
+      setSummary(await readActivityFile(result.assets[0]));
       setTimeZone(displayZone());
       setMessage(
         "Review the summary before saving. Trackpoint and GPS data are not retained.",
@@ -45,7 +39,7 @@ export function TcxImport() {
       setMessage(
         error instanceof Error
           ? error.message
-          : "Could not read this TCX file.",
+          : "Could not read this activity file.",
       );
     } finally {
       setBusy(false);
@@ -65,7 +59,7 @@ export function TcxImport() {
         elapsed_seconds: summary.elapsedSeconds,
         distance_meters: summary.distanceMeters,
         notes: null,
-        source: "tcx",
+        source: summary.source,
         reported_fatigue: null,
         reported_pace_target: null,
       });
@@ -74,8 +68,8 @@ export function TcxImport() {
       setSummary(null);
       const messages = {
         saved:
-          "TCX activity saved. Review any planned-workout match separately in Progress.",
-        existing: "This TCX activity is already in Progress.",
+          "Activity saved. Review any planned-workout match separately in Progress.",
+        existing: "This activity is already in Progress.",
         conflict:
           "An activity with different details already exists for this sport and start. Review it in Progress.",
       };
@@ -90,13 +84,13 @@ export function TcxImport() {
   }
 
   return (
-    <Card title="Import a TCX activity">
+    <Card title="Import an activity file">
       <Body>
-        Select one TCX file up to 10 MB. The app reads one activity summary and
-        does not save the original file or GPS points.
+        Select one FIT or TCX activity file up to 10 MB. The app reads one
+        activity summary and does not save the original file or GPS points.
       </Body>
       <Action
-        title="Choose TCX file"
+        title="Choose FIT or TCX file"
         onPress={() => void selectFile()}
         disabled={busy}
       />
@@ -105,8 +99,11 @@ export function TcxImport() {
           <Body>Sport: {summary.sport}</Body>
           <Body>Started: {summary.startedAt}</Body>
           <Body>
-            Recorded time from laps: {summary.elapsedSeconds} seconds (rounded
-            to the nearest second)
+            {summary.source === "fit"
+              ? "Elapsed time including pauses"
+              : "Recorded time from laps"}
+            {": "}
+            {summary.elapsedSeconds} seconds (rounded to the nearest second)
           </Body>
           <Body>
             Distance:{" "}
