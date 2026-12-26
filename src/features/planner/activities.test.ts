@@ -94,12 +94,10 @@ it.each([
     };
     jest.mocked(backend).mockReturnValue({
       auth: {
-        getUser: jest
-          .fn()
-          .mockResolvedValue({
-            data: { user: { id: "athlete" } },
-            error: null,
-          }),
+        getUser: jest.fn().mockResolvedValue({
+          data: { user: { id: "athlete" } },
+          error: null,
+        }),
       },
       from: jest.fn().mockReturnValue(query),
     } as unknown as ReturnType<typeof backend>);
