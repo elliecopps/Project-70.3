@@ -97,3 +97,19 @@ it("keeps known amounts while counting consumed unlabeled product as unknown", (
     consumedUnknownItems: 1,
   });
 });
+
+it("counts a missing planned serving count as unknown despite a verified label", () => {
+  const items: FuelingItem[] = [
+    {
+      ...fuelingRehearsalExample[0],
+      plannedServings: null,
+      consumedServings: 0,
+    },
+  ];
+  expect(calculateFuelingEstimate(items)).toEqual({
+    plannedKnownGrams: 0,
+    consumedKnownGrams: 0,
+    plannedUnknownItems: 1,
+    consumedUnknownItems: 0,
+  });
+});

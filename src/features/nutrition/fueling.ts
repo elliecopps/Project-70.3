@@ -12,7 +12,7 @@ export const fuelingItemSchema = z.object({
   product: z.string().trim().min(1),
   segment: fuelingSegmentSchema,
   plannedTimeMinutes: z.number().finite().nonnegative(),
-  plannedServings: z.number().finite().nonnegative(),
+  plannedServings: z.number().finite().nonnegative().nullable(),
   labelGramsPerServing: z.number().finite().nonnegative().nullable(),
   labelSource: z.string().trim().min(1).nullable(),
   actualTimeMinutes: z.number().finite().nonnegative().nullable(),
@@ -36,7 +36,10 @@ export function calculateFuelingEstimate(
       const grams = item.labelGramsPerServing;
       const hasVerifiedLabel = grams !== null && item.labelSource !== null;
       const plannedUnknown =
-        !hasVerifiedLabel && item.plannedServings > 0 ? 1 : 0;
+        item.plannedServings === null ||
+        (!hasVerifiedLabel && item.plannedServings > 0)
+          ? 1
+          : 0;
       const consumedUnknown =
         item.consumedServings === null ||
         (!hasVerifiedLabel && item.consumedServings > 0)
@@ -45,7 +48,7 @@ export function calculateFuelingEstimate(
       return {
         plannedKnownGrams:
           total.plannedKnownGrams +
-          (hasVerifiedLabel && grams !== null
+          (hasVerifiedLabel && grams !== null && item.plannedServings !== null
             ? item.plannedServings * grams
             : 0),
         consumedKnownGrams:
