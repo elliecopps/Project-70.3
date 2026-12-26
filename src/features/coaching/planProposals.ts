@@ -185,7 +185,10 @@ export async function loadPlanProposals() {
   ]);
   if (pending.error || history.error)
     throw new Error("Could not load plan proposals.");
-  return z.array(proposalSchema).parse([...pending.data, ...history.data]);
+  const rows = z
+    .array(proposalSchema)
+    .parse([...pending.data, ...history.data]);
+  return [...new Map(rows.map((row) => [row.id, row])).values()];
 }
 
 export async function approvePlanProposal(id: string) {
