@@ -119,3 +119,52 @@ it("keeps small recorded values visible without floating point noise", () => {
   expect(formatDuration(16.2)).toBe("16.2 sec");
   expect(formatDuration(0.01)).toBe("<0.1 sec");
 });
+
+it("uses confirmed matches, distinguishes skipped sessions, and shows recorded time provenance", async () => {
+  provide(
+    [
+      session,
+      { ...session, id: "planned-unmatched", title: "Unmatched swim" },
+      {
+        ...session,
+        id: "planned-skipped",
+        title: "Skipped swim",
+        status: "skipped",
+      },
+    ],
+    [
+      { ...activity, source: "tcx", planned_session_id: session.id },
+      { ...activity, id: "unlinked" },
+    ],
+  );
+  await render(<WeeklyComparison />);
+  expect(
+    screen.getByText(
+      /Planned swim · Activity linked · 45 min recorded lap time \(TCX\)/,
+    ),
+  ).toBeTruthy();
+  expect(
+    screen.getByText(/Unmatched swim · No confirmed activity/),
+  ).toBeTruthy();
+  expect(screen.getByText(/Skipped swim · Marked skipped/)).toBeTruthy();
+  expect(
+    screen.getByText("1 unlinked activity is included in the sport totals."),
+  ).toBeTruthy();
+  expect(
+    screen.getByLabelText("swim: 90 min recorded, 60 min planned"),
+  ).toBeTruthy();
+});
+
+it("shows both a skip and its linked recording when both exist", async () => {
+  provide(
+    [{ ...session, status: "skipped" }],
+    [{ ...activity, source: "fit", planned_session_id: session.id }],
+  );
+  await render(<WeeklyComparison />);
+  expect(
+    screen.getByText(/Marked skipped · Activity linked · 45 min elapsed/),
+  ).toBeTruthy();
+  expect(
+    screen.getByText(/Recorded time combines FIT elapsed time/),
+  ).toBeTruthy();
+});
