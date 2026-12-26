@@ -108,7 +108,9 @@ export function ActivityRecord({ activity: a }: { activity: Activity }) {
           : `${a.distance_meters} m`}{" "}
         · {a.time_zone}
       </Body>
-      {a.source === "tcx" && <Body>Imported TCX summary</Body>}
+      {a.source !== "manual" && (
+        <Body>Imported {a.source.toUpperCase()} summary</Body>
+      )}
       {a.notes && <Body>{a.notes}</Body>}
       {a.planned_session_id ? (
         <>
