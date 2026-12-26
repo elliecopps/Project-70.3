@@ -1,4 +1,9 @@
-import { fireEvent, render, screen } from "@testing-library/react-native";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react-native";
 import { mondayOf, shiftDate, todayInZone } from "../planner/schema";
 import { WeeklyRecoveryDraft } from "./WeeklyRecoveryDraft";
 
@@ -85,7 +90,13 @@ it("uses past reports and drafts only after the athlete supplies context and pic
 it("shows four completed local weeks with activity time, source, unlinked and missing evidence", async () => {
   mockPlanner.mockReturnValue({
     sessions: [{ ...candidate, scheduled_date: lastWeek, status: "planned" }],
-    activities: [activity("recorded-fit", lastWeek)],
+    activities: [
+      activity("recorded-fit", lastWeek),
+      {
+        ...activity("future-link", shiftDate(today, 1)),
+        planned_session_id: candidate.id,
+      },
+    ],
   });
   await render(
     <WeeklyRecoveryDraft
@@ -108,6 +119,18 @@ it("shows four completed local weeks with activity time, source, unlinked and mi
   expect(
     await screen.findByText(/Current training baseline has not been recorded/),
   ).toBeTruthy();
+  mockLoadCoachingContext.mockResolvedValue({
+    experience_and_baseline: "Reviewed baseline",
+  });
+  await fireEvent.press(
+    screen.getByRole("button", { name: "Refresh baseline status" }),
+  );
+  await waitFor(() => {
+    expect(
+      screen.queryByText(/Current training baseline has not been recorded/),
+    ).toBeNull();
+  });
+  expect(mockLoad).toHaveBeenCalledTimes(1);
 });
 
 it("ignores future activity timestamps even when they fall on today's UTC date", async () => {

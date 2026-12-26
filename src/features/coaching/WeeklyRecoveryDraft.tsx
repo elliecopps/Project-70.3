@@ -35,6 +35,7 @@ export function WeeklyRecoveryDraft({
   } = usePlanner();
   const [review, setReview] = useState<ReviewContext>();
   const [baseline, setBaseline] = useState<string | null>();
+  const [baselineAttempt, setBaselineAttempt] = useState(0);
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -50,6 +51,13 @@ export function WeeklyRecoveryDraft({
       .catch(() => {
         if (active) setBaseline(null);
       });
+    return () => {
+      active = false;
+    };
+  }, [baselineAttempt]);
+
+  useEffect(() => {
+    let active = true;
     void loadWeeklyReviewContext()
       .then((data) => {
         if (active) setReview(data);
@@ -200,7 +208,7 @@ export function WeeklyRecoveryDraft({
         baseline={baseline}
         refreshBaseline={() => {
           setBaseline(undefined);
-          setAttempt((value) => value + 1);
+          setBaselineAttempt((value) => value + 1);
         }}
         busy={busy}
       />

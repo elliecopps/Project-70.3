@@ -45,9 +45,11 @@ export function RecentTrainingEvidence({
     const earliest = starts[3];
     const firstPossibleStart = Date.parse(shiftDate(earliest, -1));
     const lastPossibleStart = Date.parse(shiftDate(thisWeek, 1));
+    const asOf = new Date();
     for (const activity of activities) {
-      if (activity.planned_session_id) linked.add(activity.planned_session_id);
       const start = new Date(activity.started_at);
+      if (start > asOf) continue;
+      if (activity.planned_session_id) linked.add(activity.planned_session_id);
       if (
         start.getTime() < firstPossibleStart ||
         start.getTime() >= lastPossibleStart
