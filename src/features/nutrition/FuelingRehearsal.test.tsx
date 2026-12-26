@@ -1,5 +1,46 @@
-import { fireEvent, render, screen } from "@testing-library/react-native";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react-native";
 import { FuelingRehearsal } from "./FuelingRehearsal";
+import {
+  loadFuelingRehearsal,
+  saveFuelingRehearsal,
+} from "./fuelingRepository";
+
+jest.mock("../../lib/supabase", () => ({
+  backendConfig: { mode: "connected" },
+}));
+jest.mock("./fuelingRepository", () => ({
+  loadFuelingRehearsal: jest.fn(),
+  saveFuelingRehearsal: jest.fn(),
+}));
+
+const savedRecord = {
+  id: "81000000-0000-4000-8000-000000000001",
+  user_id: "82000000-0000-4000-8000-000000000002",
+  updated_at: "2027-01-01T00:00:00.000Z",
+  items: [
+    {
+      id: "drink-1",
+      product: "Mix",
+      segment: "bike" as const,
+      labelGrams: "20",
+      labelSource: "Package label",
+      plannedTime: "30",
+      plannedServings: "2",
+      actualTime: "",
+      consumedServings: "",
+    },
+  ],
+};
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  (loadFuelingRehearsal as jest.Mock).mockResolvedValue(null);
+});
 
 it("starts blank and leaves blank or invalid planned servings unknown", async () => {
   await render(<FuelingRehearsal />);
@@ -106,4 +147,70 @@ it("shows per-segment estimates for only segments with entries", async () => {
   ).toBeTruthy();
   expect(screen.queryByText(/^transition:/)).toBeNull();
   expect(screen.queryByText(/^recovery:/)).toBeNull();
+});
+
+it("restores a saved rehearsal, distinguishes current from edits, and explicitly saves with its revision", async () => {
+  (loadFuelingRehearsal as jest.Mock).mockResolvedValue(savedRecord);
+  (saveFuelingRehearsal as jest.Mock).mockResolvedValue({
+    ...savedRecord,
+    updated_at: "2027-01-02T00:00:00.000Z",
+    items: [{ ...savedRecord.items[0], plannedServings: "3" }],
+  });
+  await render(<FuelingRehearsal />);
+  expect(await screen.findByText("Saved rehearsal · current")).toBeTruthy();
+  expect(screen.getByLabelText("Planned servings").props.value).toBe("2");
+  await fireEvent.changeText(screen.getByLabelText("Planned servings"), "3");
+  expect(screen.getByText("Unsaved edits")).toBeTruthy();
+  await fireEvent.press(screen.getByRole("button", { name: "Save rehearsal" }));
+  await waitFor(() =>
+    expect(saveFuelingRehearsal).toHaveBeenCalledWith(
+      [{ ...savedRecord.items[0], plannedServings: "3" }],
+      savedRecord.updated_at,
+    ),
+  );
+  expect(await screen.findByText("Saved rehearsal · current")).toBeTruthy();
+});
+
+it("keeps raw edits after an uncertain save and confirms them through a saved-version check", async () => {
+  (saveFuelingRehearsal as jest.Mock).mockRejectedValue(
+    new Error(
+      "Could not confirm the save. Your edits are still here; check the saved version before retrying.",
+    ),
+  );
+  (loadFuelingRehearsal as jest.Mock).mockImplementation(async () =>
+    (saveFuelingRehearsal as jest.Mock).mock.calls.length
+      ? {
+          ...savedRecord,
+          items: (saveFuelingRehearsal as jest.Mock).mock.calls[0][0],
+        }
+      : null,
+  );
+  await render(<FuelingRehearsal />);
+  await screen.findByText("No saved rehearsal yet");
+  await fireEvent.press(screen.getByRole("button", { name: "Add product" }));
+  await fireEvent.changeText(screen.getByLabelText("Product"), "Drink mix");
+  await fireEvent.changeText(screen.getByLabelText("Planned servings"), "2.5");
+  await fireEvent.press(screen.getByRole("button", { name: "Save rehearsal" }));
+  expect(await screen.findByText(/Could not confirm the save/)).toBeTruthy();
+  expect(screen.getByLabelText("Planned servings").props.value).toBe("2.5");
+  await fireEvent.press(
+    screen.getByRole("button", { name: "Check saved version" }),
+  );
+  await waitFor(() =>
+    expect(screen.getByText("Saved rehearsal · current")).toBeTruthy(),
+  );
+});
+
+it("keeps the fictional example local until the athlete starts their own rehearsal", async () => {
+  await render(<FuelingRehearsal />);
+  await screen.findByText("No saved rehearsal yet");
+  await fireEvent.press(
+    screen.getByRole("button", { name: "Load fictional example" }),
+  );
+  expect(screen.getByRole("button", { name: "Save rehearsal" })).toBeDisabled();
+  expect(saveFuelingRehearsal).not.toHaveBeenCalled();
+  await fireEvent.press(
+    screen.getByRole("button", { name: "Start your own rehearsal" }),
+  );
+  expect(screen.getByRole("button", { name: "Save rehearsal" })).toBeEnabled();
 });
