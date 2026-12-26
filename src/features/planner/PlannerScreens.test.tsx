@@ -14,6 +14,12 @@ jest.mock("./repository", () => ({
   loadPlanner: () => mockLoad(),
   moveWorkout: (...args: unknown[]) => mockMove(...args),
 }));
+beforeEach(() => {
+  mockLoad.mockReset();
+  mockMove.mockReset();
+  mockPush.mockClear();
+});
+
 it("shares a confirmed server reschedule with Today and preserves state on failure", async () => {
   const date = todayInZone(Intl.DateTimeFormat().resolvedOptions().timeZone);
   const workout = {
@@ -46,13 +52,15 @@ it("shares a confirmed server reschedule with Today and preserves state on failu
     "Draft title",
   );
   await fireEvent.press(screen.getByRole("button", { name: "Confirm move" }));
-  expect(screen.getByText(/request could not be completed/)).toBeTruthy();
+  expect(
+    await screen.findByText(/request could not be completed/),
+  ).toBeTruthy();
   expect(screen.getByLabelText("Edit workout title").props.value).toBe(
     "Draft title",
   );
   mockMove.mockResolvedValueOnce({ ...workout, scheduled_time: "09:00" });
   await fireEvent.press(screen.getByRole("button", { name: "Confirm move" }));
-  expect(screen.getByText("Workout moved and saved.")).toBeTruthy();
+  expect(await screen.findByText("Workout moved and saved.")).toBeTruthy();
   expect(screen.getByText(/09:00 · Planned workout/)).toBeTruthy();
 });
 
@@ -117,7 +125,7 @@ it("explains stale schedule conflicts and keeps the move sheet open for review",
   );
   await fireEvent.press(screen.getByRole("button", { name: "Confirm move" }));
   expect(
-    screen.getByText(/changed since you opened Move.*refresh training/),
+    await screen.findByText(/changed since you opened Move.*refresh training/),
   ).toBeTruthy();
   expect(
     screen.getByLabelText("New workout date (YYYY-MM-DD)").props.value,
@@ -137,7 +145,6 @@ it("opens untimed moves without assigning midnight or a default time and preserv
     workout_steps: [{ id: "main", label: "Strength", instruction: "Lift" }],
   };
   mockLoad.mockResolvedValue({ sessions: [workout], goal: null });
-  mockMove.mockReset();
   await render(
     <PlannerProvider>
       <PersonalCalendar />
@@ -192,7 +199,7 @@ it("allows a date-only move to preserve an untimed session", async () => {
   );
   await fireEvent.press(screen.getByRole("button", { name: "Confirm move" }));
   expect(mockMove).toHaveBeenCalledWith(workout, newDate, null);
-  expect(screen.getByText("Workout moved and saved.")).toBeTruthy();
+  expect(await screen.findByText("Workout moved and saved.")).toBeTruthy();
 });
 
 it("preserves stored sub-minute time precision during a date-only move", async () => {
