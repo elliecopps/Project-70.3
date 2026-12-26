@@ -1,12 +1,13 @@
 import { useEffect, useState } from "react";
 import { Action, Field, Notice } from "../../components/ui/Form";
+import { todayInZone } from "../planner/schema";
 import { Body, Card } from "../../components/ui/Screen";
 import {
   loadActiveTrainingPosition,
+  type ActivePositionPlan,
   saveActiveTrainingPosition,
 } from "./repository";
 import {
-  localToday,
   phaseLabels,
   TrainingPhase,
   TrainingPosition,
@@ -17,15 +18,14 @@ import {
 const phases = Object.keys(phaseLabels) as TrainingPhase[];
 
 export function TrainingPositionCard() {
-  const [plan, setPlan] = useState<{
-    id: string;
-    name: string;
-    version: number;
-  } | null>(null);
+  const [plans, setPlans] = useState<ActivePositionPlan[]>([]);
+  const [plan, setPlan] = useState<ActivePositionPlan | null>(null);
+  const [selectedPlanId, setSelectedPlanId] = useState<string>();
   const [position, setPosition] = useState<TrainingPosition | null>(null);
-  const [phase, setPhase] = useState<TrainingPhase>("base");
+  const [phase, setPhase] = useState<TrainingPhase | null>(null);
+  const [timeZone, setTimeZone] = useState<string | null>(null);
   const [anchorDate, setAnchorDate] = useState("");
-  const [week, setWeek] = useState("1");
+  const [week, setWeek] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -34,16 +34,18 @@ export function TrainingPositionCard() {
 
   useEffect(() => {
     let active = true;
-    loadActiveTrainingPosition()
+    loadActiveTrainingPosition(selectedPlanId)
       .then((result) => {
         if (!active) return;
+        setPlans(result.plans);
         setPlan(result.plan);
         setPosition(result.position);
-        if (result.position) {
-          setPhase(result.position.phase);
-          setAnchorDate(result.position.anchor_date);
-          setWeek(String(result.position.anchor_week_number));
-        }
+        setTimeZone(result.timeZone);
+        setPhase(result.position?.phase ?? null);
+        setAnchorDate(result.position?.anchor_date ?? "");
+        setWeek(
+          result.position ? String(result.position.anchor_week_number) : "",
+        );
       })
       .catch((cause: unknown) => {
         if (active)
@@ -59,7 +61,15 @@ export function TrainingPositionCard() {
     return () => {
       active = false;
     };
-  }, [attempt]);
+  }, [attempt, selectedPlanId]);
+
+  function reloadPosition() {
+    setError("");
+    setMessage("");
+    setLoading(true);
+    setPlan(null);
+    setAttempt((value) => value + 1);
+  }
 
   async function save() {
     setError("");
@@ -106,73 +116,112 @@ export function TrainingPositionCard() {
     return (
       <Card title="Current plan position">
         <Notice>{error}</Notice>
-        <Action
-          title="Retry plan position"
-          onPress={() => {
-            setError("");
-            setLoading(true);
-            setAttempt((x) => x + 1);
-          }}
-        />
+        <Action title="Retry plan position" onPress={reloadPosition} />
       </Card>
     );
-  if (!plan)
+  if (plans.length === 0)
     return (
       <Card title="Current plan position">
         <Body>You do not have an active plan yet.</Body>
+        <Action title="Reload active plans" onPress={reloadPosition} />
       </Card>
     );
 
+  const today = timeZone ? todayInZone(timeZone) : null;
+  const displayWeek =
+    position && today && today >= position.anchor_date
+      ? weekNumberAt(position, today)
+      : null;
+
   return (
     <Card title="Current plan position">
-      <Body>
-        {plan.name} · plan version {plan.version}
-      </Body>
-      {position ? (
-        <Body>
-          Confirmed: {phaseLabels[position.phase]}, week{" "}
-          {weekNumberAt(position, localToday())}. Based on your Monday anchor{" "}
-          {position.anchor_date} at week {position.anchor_week_number}.
-        </Body>
-      ) : (
-        <Body>
-          No position is confirmed for this plan. Set the phase and the week you
-          are currently in; older plans are not assigned a week automatically.
-        </Body>
+      {plans.length > 1 && (
+        <>
+          <Body>Choose the active plan to review.</Body>
+          {plans.map((item) => (
+            <Action
+              key={item.id}
+              title={item.name}
+              selected={plan?.id === item.id}
+              disabled={saving}
+              onPress={() => {
+                if (item.id === selectedPlanId) return;
+                setError("");
+                setMessage("");
+                setLoading(true);
+                setPlan(null);
+                setSelectedPlanId(item.id);
+              }}
+            />
+          ))}
+        </>
       )}
-      <Body>
-        Position is athlete-confirmed. Calendar dates only calculate the
-        displayed week; they do not change your plan or schedule.
-      </Body>
-      <Body>Training phase</Body>
-      {phases.map((item) => (
-        <Action
-          key={item}
-          title={`${phase === item ? "Selected: " : ""}${phaseLabels[item]}`}
-          onPress={() => setPhase(item)}
-          disabled={saving}
-        />
-      ))}
-      <Field
-        label="Monday anchor date (YYYY-MM-DD)"
-        value={anchorDate}
-        onChangeText={setAnchorDate}
-        placeholder="2027-01-04"
-        maxLength={10}
-      />
-      <Field
-        label="Week number on that date"
-        value={week}
-        onChangeText={setWeek}
-        keyboardType="number-pad"
-        maxLength={3}
-      />
-      <Action
-        title={saving ? "Saving…" : "Save confirmed position"}
-        onPress={() => void save()}
-        disabled={saving}
-      />
-      <Notice>{error || message}</Notice>
+      {plan && (
+        <>
+          <Body>
+            {plan.name} · plan version {plan.version}
+          </Body>
+          {position ? (
+            <Body>
+              {phaseLabels[position.phase]} was confirmed for week{" "}
+              {position.anchor_week_number}
+              {" · Monday "}
+              {position.anchor_date}.
+              {displayWeek !== null &&
+                ` Current plan week: ${displayWeek} (${timeZone}).`}
+            </Body>
+          ) : (
+            <Body>
+              No position is confirmed for this plan. Set the phase and the week
+              you are currently in; older plans are not assigned a week
+              automatically.
+            </Body>
+          )}
+          <Body>
+            Position is athlete-confirmed. Calendar dates only calculate the
+            displayed week; they do not change your plan or schedule.
+          </Body>
+          <Body>Training phase</Body>
+          {phases.map((item) => (
+            <Action
+              key={item}
+              title={phaseLabels[item]}
+              selected={phase === item}
+              onPress={() => setPhase(item)}
+              disabled={saving}
+            />
+          ))}
+          <Field
+            label="Monday anchor date (YYYY-MM-DD)"
+            value={anchorDate}
+            onChangeText={setAnchorDate}
+            placeholder="2027-01-04"
+            maxLength={10}
+            editable={!saving}
+          />
+          <Field
+            label="Week number on that date"
+            value={week}
+            onChangeText={setWeek}
+            keyboardType="number-pad"
+            maxLength={3}
+            editable={!saving}
+          />
+          <Action
+            title={saving ? "Saving…" : "Save confirmed position"}
+            onPress={() => void save()}
+            disabled={saving}
+          />
+          <Notice>{error || message}</Notice>
+          {error && (
+            <Action
+              title="Reload saved position"
+              onPress={reloadPosition}
+              disabled={saving}
+            />
+          )}
+        </>
+      )}
     </Card>
   );
 }

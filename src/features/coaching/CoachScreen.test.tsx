@@ -92,7 +92,12 @@ beforeEach(() => {
   mockRevoke.mockReset();
   mockLoadActivePosition.mockReset();
   mockSavePosition.mockReset();
-  mockLoadActivePosition.mockResolvedValue({ plan: null, position: null });
+  mockLoadActivePosition.mockResolvedValue({
+    plans: [],
+    plan: null,
+    position: null,
+    timeZone: null,
+  });
   mockLoadConsent.mockResolvedValue(null);
   mockLoadContext.mockResolvedValue({
     experience_and_baseline: "",

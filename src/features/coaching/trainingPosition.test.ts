@@ -25,3 +25,16 @@ it("requires an explicit valid Monday anchor and positive week number", () => {
       .success,
   ).toBe(false);
 });
+
+it("returns no week for a date before week one", () => {
+  expect(
+    weekNumberAt(
+      {
+        phase: "base",
+        anchor_date: "2027-03-08",
+        anchor_week_number: 1,
+      },
+      "2027-03-07",
+    ),
+  ).toBeNull();
+});

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { timeZoneSchema } from "../account/model";
 import { backend } from "../../lib/supabase";
 import { CoachingTopic, parseCoachingMessage } from "./contract";
 import {
@@ -30,37 +31,57 @@ async function ownerId() {
   return data.user.id;
 }
 
-export async function loadActiveTrainingPosition(): Promise<{
-  plan: { id: string; name: string; version: number } | null;
+const activePositionPlanSchema = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  version: z.number().int().positive(),
+});
+export type ActivePositionPlan = z.infer<typeof activePositionPlanSchema>;
+
+export async function loadActiveTrainingPosition(
+  selectedPlanId?: string,
+): Promise<{
+  plans: ActivePositionPlan[];
+  plan: ActivePositionPlan | null;
   position: TrainingPosition | null;
+  timeZone: string | null;
 }> {
   const userId = await ownerId();
-  const { data: plans, error: planError } = await backend()
+  const { data, error } = await backend()
     .from("training_plans")
     .select("id,name,version")
     .eq("user_id", userId)
     .eq("status", "active")
-    .order("created_at", { ascending: false })
-    .limit(2);
-  if (planError) throw new Error("Could not load your active training plan.");
-  if (!plans?.length) return { plan: null, position: null };
-  if (plans.length > 1)
-    throw new Error("More than one active plan needs review.");
-  const plan = z
-    .object({
-      id: z.uuid(),
-      name: z.string(),
-      version: z.number().int().positive(),
-    })
-    .parse(plans[0]);
-  const { data, error } = await backend()
-    .from("training_plan_positions")
-    .select("*")
-    .eq("user_id", userId)
-    .eq("training_plan_id", plan.id)
-    .maybeSingle();
-  if (error) throw new Error("Could not load your confirmed plan position.");
-  return { plan, position: data ? trainingPositionSchema.parse(data) : null };
+    .order("created_at", { ascending: false });
+  if (error) throw new Error("Could not load your active training plans.");
+  const plans = z.array(activePositionPlanSchema).parse(data);
+  const plan =
+    plans.find(({ id }) => id === selectedPlanId) ??
+    (plans.length === 1 ? plans[0] : undefined);
+  if (!plan) return { plans, plan: null, position: null, timeZone: null };
+  const [positionResult, profileResult] = await Promise.all([
+    backend()
+      .from("training_plan_positions")
+      .select("*")
+      .eq("user_id", userId)
+      .eq("training_plan_id", plan.id)
+      .maybeSingle(),
+    backend()
+      .from("athlete_profiles")
+      .select("time_zone")
+      .eq("user_id", userId)
+      .single(),
+  ]);
+  if (positionResult.error || profileResult.error)
+    throw new Error("Could not load your confirmed plan position or timezone.");
+  return {
+    plans,
+    plan,
+    position: positionResult.data
+      ? trainingPositionSchema.parse(positionResult.data)
+      : null,
+    timeZone: timeZoneSchema.parse(profileResult.data.time_zone),
+  };
 }
 
 export async function saveActiveTrainingPosition(

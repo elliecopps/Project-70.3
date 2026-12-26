@@ -37,7 +37,8 @@ begin
   if not found or plan.status <> 'active' then
     raise exception 'Active training plan not found' using errcode = 'P0002';
   end if;
-  if p_phase not in ('base', 'build', 'race_specific', 'taper', 'recovery')
+  if p_phase is null or p_anchor_date is null or p_anchor_week_number is null
+    or p_phase not in ('base', 'build', 'race_specific', 'taper', 'recovery')
     or extract(isodow from p_anchor_date) <> 1
     or p_anchor_week_number not between 1 and 260 then
     raise exception 'Invalid plan position' using errcode = '22023';
@@ -47,11 +48,15 @@ begin
   where training_plan_id = p_training_plan_id and user_id = (select auth.uid())
   for update;
   if found then
+    if position.phase = p_phase and position.anchor_date = p_anchor_date
+      and position.anchor_week_number = p_anchor_week_number then
+      return position;
+    end if;
     if p_expected_updated_at is null or position.updated_at is distinct from p_expected_updated_at then
       raise exception 'Plan position changed; reload before saving' using errcode = '40001';
     end if;
     update public.training_plan_positions set phase = p_phase, anchor_date = p_anchor_date,
-      anchor_week_number = p_anchor_week_number, updated_at = clock_timestamp()
+      anchor_week_number = p_anchor_week_number, updated_at = greatest(clock_timestamp(), position.updated_at + interval '1 microsecond')
     where training_plan_id = p_training_plan_id returning * into position;
   else
     if p_expected_updated_at is not null then
