@@ -5,6 +5,7 @@ import {
   Availability,
   availabilitySchema,
   emptyAvailability,
+  savedTripListLimit,
   WorkTripInput,
   workTripInputSchema,
   workTripSchema,
@@ -22,16 +23,18 @@ export async function loadAvailability() {
       .from("work_trips")
       .select("id,starts_on,ends_on,pool_access,bike_access")
       .order("starts_on", { ascending: false })
-      .limit(50),
+      .limit(savedTripListLimit + 1),
     backend().from("athlete_profiles").select("time_zone").single(),
   ]);
   if (settings.error || trips.error || profile.error)
     throw new Error("Could not load training availability.");
+  const savedTrips = z.array(workTripSchema).parse(trips.data);
   return {
     settings: settings.data
       ? availabilitySchema.parse(settings.data)
       : emptyAvailability,
-    trips: z.array(workTripSchema).parse(trips.data),
+    trips: savedTrips.slice(0, savedTripListLimit),
+    hasMoreTrips: savedTrips.length > savedTripListLimit,
     timeZone: timeZoneSchema.parse(profile.data.time_zone),
   };
 }

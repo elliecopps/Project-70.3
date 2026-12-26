@@ -5,6 +5,7 @@ import { AvailabilitySettings } from "./AvailabilitySettings";
 const mockLoad = jest.fn();
 const mockSave = jest.fn();
 const mockFind = jest.fn();
+const mockDelete = jest.fn();
 jest.mock("../account/AccountProvider", () => ({
   useAccount: () => ({ session: { user: { id: "athlete" } } }),
 }));
@@ -12,6 +13,7 @@ jest.mock("./repository", () => ({
   loadAvailability: () => mockLoad(),
   saveWorkTrip: (...args: unknown[]) => mockSave(...args),
   findSavedWorkTrip: (...args: unknown[]) => mockFind(...args),
+  deleteWorkTrip: (...args: unknown[]) => mockDelete(...args),
 }));
 
 beforeEach(() => {
@@ -24,6 +26,7 @@ beforeEach(() => {
       share_with_coach: false,
     },
     trips: [],
+    hasMoreTrips: false,
     timeZone: "UTC",
   });
 });
@@ -106,4 +109,68 @@ it("uses saved work trip defaults and saves only upon confirmation", async () =>
 
   expect(mockSave).toHaveBeenCalledWith("athlete", trip);
   expect(await screen.findByText("2027-03-02 to 2027-03-04")).toBeTruthy();
+});
+
+it("previews saved pool access by local calendar date", async () => {
+  await render(
+    <AvailabilitySettings
+      tripMessage={null}
+      clearTripMessage={() => undefined}
+    />,
+  );
+  await fireEvent.press(
+    await screen.findByRole("button", { name: "Manage availability" }),
+  );
+  const date = screen.getByLabelText(
+    "Check saved access on a date (YYYY-MM-DD)",
+  );
+  await fireEvent.changeText(date, "2027-03-15");
+  expect(
+    screen.getByText(/Usual availability · Pool: available · Bike: unknown/),
+  ).toBeTruthy();
+  await fireEvent.changeText(date, "2027-03-16");
+  expect(
+    screen.getByText(/Usual availability · Pool: unavailable · Bike: unknown/),
+  ).toBeTruthy();
+});
+
+it("withholds a date check after removing a trip from a partial list", async () => {
+  const initial = await mockLoad();
+  const trip = {
+    id: "trip",
+    starts_on: "2027-03-02",
+    ends_on: "2027-03-04",
+    pool_access: false,
+    bike_access: false,
+  };
+  mockLoad.mockResolvedValueOnce({
+    ...initial,
+    trips: [trip],
+    hasMoreTrips: true,
+  });
+  mockDelete.mockResolvedValue(undefined);
+  await render(
+    <AvailabilitySettings
+      tripMessage={null}
+      clearTripMessage={() => undefined}
+    />,
+  );
+  await fireEvent.press(
+    await screen.findByRole("button", { name: "Manage availability" }),
+  );
+  await fireEvent.press(
+    screen.getByRole("button", { name: "Remove work trip" }),
+  );
+  await fireEvent.press(
+    screen.getByRole("button", { name: "Confirm trip removal" }),
+  );
+  expect(mockDelete).toHaveBeenCalledWith("trip");
+  expect(
+    screen.getByText(/Date checks require the full trip history/),
+  ).toBeTruthy();
+  expect(screen.queryByLabelText(/Check saved access on a date/)).toBeNull();
+  await fireEvent.press(screen.getByRole("button", { name: "Refresh trips" }));
+  expect(
+    await screen.findByLabelText(/Check saved access on a date/),
+  ).toBeTruthy();
 });

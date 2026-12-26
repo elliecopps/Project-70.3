@@ -1,6 +1,8 @@
 import { z } from "zod";
 import { localDateSchema, shiftDate } from "../planner/schema";
 
+export const savedTripListLimit = 50;
+
 const accessSchema = z.boolean().nullable();
 export const availabilitySchema = z.object({
   pool_weekdays: z.array(z.number().int().min(1).max(7)).max(7).nullable(),
@@ -48,6 +50,42 @@ export const weekdays = [
 
 function isoWeekday(date: string) {
   return new Date(`${date}T12:00:00Z`).getUTCDay() || 7;
+}
+
+type Access = "available" | "unavailable" | "unknown" | "conflicting";
+
+export function trainingAccessOn(
+  date: string,
+  settings: Availability,
+  trips: readonly WorkTrip[],
+): { source: "usual" | "trip"; pool: Access; bike: Access } {
+  const day = localDateSchema.parse(date);
+  const matchingTrips = trips.filter(
+    (trip) => trip.starts_on <= day && trip.ends_on >= day,
+  );
+  if (matchingTrips.length === 0) {
+    return {
+      source: "usual",
+      pool:
+        settings.pool_weekdays === null
+          ? "unknown"
+          : settings.pool_weekdays.includes(isoWeekday(day))
+            ? "available"
+            : "unavailable",
+      bike: "unknown",
+    };
+  }
+  function tripAccess(key: "pool_access" | "bike_access"): Access {
+    const values = new Set(matchingTrips.map((trip) => trip[key]));
+    if (values.has(true) && values.has(false)) return "conflicting";
+    if (values.has(null)) return "unknown";
+    return values.has(true) ? "available" : "unavailable";
+  }
+  return {
+    source: "trip",
+    pool: tripAccess("pool_access"),
+    bike: tripAccess("bike_access"),
+  };
 }
 
 export function mentionsWorkTrip(message: string) {
