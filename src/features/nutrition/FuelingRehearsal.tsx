@@ -119,11 +119,7 @@ export function FuelingRehearsal() {
 
   return (
     <Card title="Ride-to-run fueling rehearsal">
-      <Body>
-        Temporary estimate. Nothing is saved to your account. Entries stay in
-        memory until the app reloads. This does not set an intake target or give
-        medical advice.
-      </Body>
+      <Body>Temporary estimate. Nothing is saved to your account.</Body>
       <Action title="Add product" onPress={addItem} />
       <Action
         title="Load fictional example"
