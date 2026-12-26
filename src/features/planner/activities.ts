@@ -13,6 +13,8 @@ export const activityInputSchema = z.object({
   source: z.enum(["manual", "tcx", "fit"]).default("manual"),
   reported_fatigue: z.enum(["usual", "unusually_tired"]).nullish(),
   reported_pace_target: z.enum(["met", "missed", "no_target"]).nullish(),
+  reported_effort: z.enum(["easier", "as_expected", "harder"]).nullish(),
+  reported_discomfort: z.enum(["none", "mild", "moderate", "severe"]).nullish(),
 });
 export const activitySchema = activityInputSchema.extend({ id: z.uuid() });
 export type ActivityInput = z.infer<typeof activityInputSchema>;
@@ -159,6 +161,37 @@ export function weeklyTrainingRecord(
   };
 }
 
+export async function updateActivityFeedback(
+  activityId: string,
+  feedback: Pick<
+    ActivityInput,
+    | "reported_fatigue"
+    | "reported_pace_target"
+    | "reported_effort"
+    | "reported_discomfort"
+  >,
+  expected: Pick<
+    ActivityInput,
+    | "reported_fatigue"
+    | "reported_pace_target"
+    | "reported_effort"
+    | "reported_discomfort"
+  >,
+) {
+  const { data, error } = await backend().rpc("update_activity_feedback", {
+    p_activity_id: z.uuid().parse(activityId),
+    p_reported_fatigue: feedback.reported_fatigue ?? null,
+    p_reported_pace_target: feedback.reported_pace_target ?? null,
+    p_reported_effort: feedback.reported_effort ?? null,
+    p_reported_discomfort: feedback.reported_discomfort ?? null,
+    p_expected_fatigue: expected.reported_fatigue ?? null,
+    p_expected_pace_target: expected.reported_pace_target ?? null,
+    p_expected_effort: expected.reported_effort ?? null,
+    p_expected_discomfort: expected.reported_discomfort ?? null,
+  });
+  if (error) throw error;
+  return activitySchema.parse(data);
+}
 export function weeklyTotals(
   sessions: SessionRow[],
   activities: Activity[],

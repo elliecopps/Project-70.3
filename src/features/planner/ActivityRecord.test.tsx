@@ -7,6 +7,7 @@ import {
   loadActivities,
   linkActivityToSession,
   unlinkActivityFromSession,
+  updateActivityFeedback,
 } from "./activities";
 import { loadPlanner } from "./repository";
 import { todayInZone } from "./schema";
@@ -16,6 +17,7 @@ jest.mock("./activities", () => ({
   loadActivities: jest.fn(),
   linkActivityToSession: jest.fn(),
   unlinkActivityFromSession: jest.fn(),
+  updateActivityFeedback: jest.fn(),
   deleteActivity: jest.fn(),
 }));
 jest.mock("./repository", () => ({ loadPlanner: jest.fn() }));
@@ -45,12 +47,12 @@ const session = {
   status: "planned" as const,
   workout_steps: [{ id: "easy", label: "Easy", instruction: "Run easily" }],
 };
-function Harness() {
+function Harness({ activityOverride }: { activityOverride?: Activity } = {}) {
   const planner = usePlanner();
   return (
     <>
       {planner.activities.map((item) => (
-        <ActivityRecord key={item.id} activity={item} />
+        <ActivityRecord key={item.id} activity={activityOverride ?? item} />
       ))}
       <Body>
         {planner.activities[0]?.distance_meters ?? "No activity"} m retained
@@ -58,14 +60,14 @@ function Harness() {
     </>
   );
 }
-async function renderReview() {
+async function renderReview(activityOverride?: Activity) {
   jest.mocked(loadActivities).mockResolvedValue([activity]);
   jest
     .mocked(loadPlanner)
     .mockResolvedValue({ sessions: [session], goal: null });
   return render(
     <PlannerProvider>
-      <Harness />
+      <Harness activityOverride={activityOverride} />
     </PlannerProvider>,
   );
 }
@@ -135,4 +137,105 @@ it("clears delete confirmation when opening workout review", async () => {
   expect(
     screen.queryByText(/Delete this actual record permanently/),
   ).toBeNull();
+});
+
+it("retains editable feedback after a failed save and retries without changing metrics or link", async () => {
+  jest
+    .mocked(updateActivityFeedback)
+    .mockRejectedValueOnce(new Error("offline"))
+    .mockResolvedValueOnce({
+      ...activity,
+      reported_fatigue: "unusually_tired",
+      reported_pace_target: "missed",
+      reported_effort: "harder",
+      reported_discomfort: "mild",
+    });
+  await renderReview();
+  await fireEvent.press(
+    screen.getByRole("button", { name: "Add or edit workout feedback" }),
+  );
+  await fireEvent.press(
+    screen.getByRole("button", { name: "Unusually tired" }),
+  );
+  await fireEvent.press(
+    screen.getByRole("button", { name: "Missed pace target" }),
+  );
+  await fireEvent.press(
+    screen.getByRole("button", { name: "Harder than expected" }),
+  );
+  await fireEvent.press(
+    screen.getByRole("button", { name: "Mild discomfort" }),
+  );
+  await fireEvent.press(
+    screen.getByRole("button", { name: "Save workout feedback" }),
+  );
+  expect(await screen.findByText(/Your answers are retained/)).toBeTruthy();
+  expect(
+    screen.getByRole("button", { name: "Unusually tired" }).props
+      .accessibilityState,
+  ).toEqual(expect.objectContaining({ selected: true }));
+  await fireEvent.press(
+    screen.getByRole("button", { name: "Save workout feedback" }),
+  );
+  expect(updateActivityFeedback).toHaveBeenCalledTimes(2);
+  expect(updateActivityFeedback).toHaveBeenLastCalledWith(
+    activityId,
+    {
+      reported_fatigue: "unusually_tired",
+      reported_pace_target: "missed",
+      reported_effort: "harder",
+      reported_discomfort: "mild",
+    },
+    {
+      reported_fatigue: null,
+      reported_pace_target: null,
+      reported_effort: null,
+      reported_discomfort: null,
+    },
+  );
+  expect(await screen.findByText("5000 m retained")).toBeTruthy();
+  expect(
+    screen.getByRole("button", { name: "Review workout match" }),
+  ).toBeTruthy();
+});
+
+it("keeps the edit baseline from opening while link and remote feedback update", async () => {
+  jest.mocked(loadActivities).mockResolvedValue([activity]);
+  jest
+    .mocked(loadPlanner)
+    .mockResolvedValue({ sessions: [session], goal: null });
+  jest.mocked(updateActivityFeedback).mockResolvedValue({
+    ...activity,
+    planned_session_id: sessionId,
+    reported_fatigue: "unusually_tired",
+  });
+  const view = await renderReview();
+  await fireEvent.press(
+    view.getByRole("button", { name: "Add or edit workout feedback" }),
+  );
+  await fireEvent.press(view.getByRole("button", { name: "Unusually tired" }));
+  view.rerender(
+    <PlannerProvider>
+      <Harness
+        activityOverride={{
+          ...activity,
+          planned_session_id: sessionId,
+          reported_fatigue: "usual",
+        }}
+      />
+    </PlannerProvider>,
+  );
+  await fireEvent.press(
+    view.getByRole("button", { name: "Save workout feedback" }),
+  );
+  expect(updateActivityFeedback).toHaveBeenCalledWith(
+    activityId,
+    expect.objectContaining({ reported_fatigue: "unusually_tired" }),
+    {
+      reported_fatigue: null,
+      reported_pace_target: null,
+      reported_effort: null,
+      reported_discomfort: null,
+    },
+  );
 });
