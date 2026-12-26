@@ -180,7 +180,9 @@ it("rejects invalid numeric drafts locally without entering save recovery", asyn
 
   expect(await screen.findByText(/non-negative number/)).toBeTruthy();
   expect(saveFuelingRehearsal).not.toHaveBeenCalled();
-  expect(screen.queryByRole("button", { name: "Check saved version" })).toBeNull();
+  expect(
+    screen.queryByRole("button", { name: "Check saved version" }),
+  ).toBeNull();
   expect(screen.getByLabelText("Planned servings").props.value).toBe("bad");
 });
 
@@ -201,11 +203,12 @@ it("keeps raw edits after an uncertain save and confirms them through a saved-ve
   await render(<FuelingRehearsal />);
   await screen.findByText("No saved rehearsal yet");
   await fireEvent.press(screen.getByRole("button", { name: "Add product" }));
-  await fireEvent.changeText(screen.getByLabelText("Product"), "Drink mix");
+  await fireEvent.changeText(screen.getByLabelText("Product"), "Drink mix ");
   await fireEvent.changeText(screen.getByLabelText("Planned servings"), "2.5");
   await fireEvent.press(screen.getByRole("button", { name: "Save rehearsal" }));
   expect(await screen.findByText(/Could not confirm the save/)).toBeTruthy();
   expect(screen.getByLabelText("Planned servings").props.value).toBe("2.5");
+  expect(screen.getByLabelText("Product").props.value).toBe("Drink mix ");
   await fireEvent.press(
     screen.getByRole("button", { name: "Check saved version" }),
   );
@@ -235,8 +238,12 @@ it("allows a first-save retry when recovery confirms that no row was committed",
   await fireEvent.changeText(screen.getByLabelText("Planned servings"), "2.5");
 
   await fireEvent.press(screen.getByRole("button", { name: "Save rehearsal" }));
-  expect(await screen.findByRole("button", { name: "Check saved version" })).toBeTruthy();
-  await fireEvent.press(screen.getByRole("button", { name: "Check saved version" }));
+  expect(
+    await screen.findByRole("button", { name: "Check saved version" }),
+  ).toBeTruthy();
+  await fireEvent.press(
+    screen.getByRole("button", { name: "Check saved version" }),
+  );
 
   expect(await screen.findByText(/No saved rehearsal was found/)).toBeTruthy();
   expect(screen.getByLabelText("Product").props.value).toBe("Drink mix");
@@ -248,7 +255,10 @@ it("allows a first-save retry when recovery confirms that no row was committed",
     expect(saveFuelingRehearsal).toHaveBeenNthCalledWith(
       2,
       expect.arrayContaining([
-        expect.objectContaining({ product: "Drink mix", plannedServings: "2.5" }),
+        expect.objectContaining({
+          product: "Drink mix",
+          plannedServings: "2.5",
+        }),
       ]),
       null,
     ),
@@ -268,4 +278,17 @@ it("keeps the fictional example local until the athlete starts their own rehears
     screen.getByRole("button", { name: "Start your own rehearsal" }),
   );
   expect(screen.getByRole("button", { name: "Save rehearsal" })).toBeEnabled();
+});
+
+it("restores an existing rehearsal after an initial read failure without treating it as a conflict", async () => {
+  (loadFuelingRehearsal as jest.Mock)
+    .mockRejectedValueOnce(new Error("Could not load"))
+    .mockResolvedValueOnce(savedRecord);
+  await render(<FuelingRehearsal />);
+  await fireEvent.press(
+    await screen.findByRole("button", { name: "Check saved version" }),
+  );
+  expect(await screen.findByText("Saved rehearsal · current")).toBeTruthy();
+  expect(screen.getByLabelText("Planned servings").props.value).toBe("2");
+  expect(screen.queryByRole("button", { name: "Keep my edits" })).toBeNull();
 });

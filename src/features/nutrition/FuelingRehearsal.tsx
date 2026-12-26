@@ -9,7 +9,8 @@ import {
   saveFuelingRehearsal,
 } from "./fuelingRepository";
 import {
-  fuelingRehearsalItemsSchema,
+  fuelingRehearsalSaveSchema,
+  numericTextSchema,
   SavedFuelingRehearsal,
 } from "./fuelingRehearsal";
 import {
@@ -42,7 +43,7 @@ function toDraft(item: FuelingItem): ItemDraft {
 }
 
 function numeric(value: string): number | null {
-  if (!value.trim()) return null;
+  if (!value.trim() || !numericTextSchema.safeParse(value).success) return null;
   const parsed = Number(value);
   return Number.isFinite(parsed) && parsed >= 0 ? parsed : null;
 }
@@ -159,7 +160,13 @@ export function FuelingRehearsal() {
     setError("");
     try {
       const record = await loadFuelingRehearsal();
-      if (!record) {
+      if (!dirty) {
+        setSaved(record);
+        setDrafts(record?.items ?? []);
+        setExampleLoaded(false);
+        setConflict(null);
+        setCheckRequired(false);
+      } else if (!record) {
         setSaved(null);
         setConflict(null);
         setDirty(true);
@@ -188,9 +195,11 @@ export function FuelingRehearsal() {
 
   async function save() {
     if (!connected || loading || busy || checkRequired || exampleLoaded) return;
-    const parsed = fuelingRehearsalItemsSchema.safeParse(drafts);
+    const parsed = fuelingRehearsalSaveSchema.safeParse(drafts);
     if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message ?? "Check the rehearsal fields.");
+      setError(
+        parsed.error.issues[0]?.message ?? "Check the rehearsal fields.",
+      );
       return;
     }
     setBusy(true);

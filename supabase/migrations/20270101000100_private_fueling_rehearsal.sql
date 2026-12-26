@@ -6,6 +6,7 @@ set search_path = ''
 as $$
 declare
   entry jsonb;
+  seen_ids text[] := array[]::text[];
 begin
   if items is null
     or jsonb_typeof(items) <> 'array'
@@ -21,8 +22,9 @@ begin
       ])
       or jsonb_typeof(entry->'id') <> 'string'
       or length(entry->>'id') not between 1 and 100
+      or entry->>'id' = any(seen_ids)
       or jsonb_typeof(entry->'product') <> 'string'
-      or length(btrim(entry->>'product')) not between 1 and 200
+      or length(entry->>'product') not between 1 and 200
       or jsonb_typeof(entry->'segment') <> 'string'
       or entry->>'segment' not in ('bike', 'transition', 'run', 'recovery')
       or jsonb_typeof(entry->'labelGrams') <> 'string'
@@ -39,6 +41,7 @@ begin
       or length(entry->>'consumedServings') > 40 then
       return false;
     end if;
+    seen_ids := array_append(seen_ids, entry->>'id');
   end loop;
   return true;
 end;

@@ -12,6 +12,6 @@ This slice does not include menu import, recommendations, shopping suggestions, 
 
 ## Private fueling rehearsal
 
-The ride-to-run rehearsal can keep one private draft per signed-in athlete after the forward migration `20270101000100_private_fueling_rehearsal.sql` is applied. Saving is explicit. Raw field text is retained so blank and not-yet-valid values remain distinguishable from recorded zero; planned and consumed values stay separate. The fictional example is local only and must be cleared with **Start your own rehearsal** before athlete-entered details can be saved.
+The ride-to-run rehearsal can keep one private draft per signed-in athlete after the forward migration `20270101000100_private_fueling_rehearsal.sql` is applied. Saving is explicit. Raw field text is retained. Blank fields stay distinct from recorded zero, and planned and consumed values stay separate. Correct invalid numeric entries before saving. The fictional example is local only and must be cleared with **Start your own rehearsal** before athlete-entered details can be saved.
 
 The app loads the athlete's current copy before allowing a save. Updates compare the last server `updated_at` value. If the response is uncertain, entered fields remain visible and saving is blocked until **Check saved version** confirms the server copy. If another copy differs, the athlete can use that saved copy or keep their edits and explicitly save over it. RLS restricts the singleton row to its owner. No personalized targets, AI processing, automatic substitutions, or food log are included.

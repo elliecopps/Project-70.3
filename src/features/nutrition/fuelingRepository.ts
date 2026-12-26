@@ -1,7 +1,7 @@
 import { backend } from "../../lib/supabase";
 import {
   FuelingItemDraft,
-  fuelingRehearsalItemsSchema,
+  fuelingRehearsalSaveSchema,
   savedFuelingRehearsalSchema,
 } from "./fuelingRehearsal";
 
@@ -27,7 +27,7 @@ export async function saveFuelingRehearsal(
   items: FuelingItemDraft[],
   expectedUpdatedAt: string | null,
 ) {
-  const validItems = fuelingRehearsalItemsSchema.parse(items);
+  const validItems = fuelingRehearsalSaveSchema.parse(items);
   const userId = await ownerId();
   const client = backend();
   const result = expectedUpdatedAt

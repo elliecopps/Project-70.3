@@ -1,32 +1,53 @@
 import { z } from "zod";
 import { fuelingSegmentSchema } from "./fueling";
 
-const numericTextSchema = z
-  .string()
-  .max(40)
-  .refine(
-    (value) =>
-      value.trim() === "" ||
-      (/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(value.trim()) &&
-        Number.isFinite(Number(value)) &&
-        Number(value) >= 0),
-    "Enter a non-negative number or leave this field blank.",
-  );
+const storedText = (max: number) =>
+  z
+    .string()
+    .refine(
+      (text) => Array.from(text).length <= max,
+      `Use at most ${max} characters.`,
+    );
+const storedNumericTextSchema = storedText(40);
+
+export const numericTextSchema = storedNumericTextSchema.refine(
+  (value) =>
+    value.trim() === "" ||
+    (/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(value.trim()) &&
+      Number.isFinite(Number(value)) &&
+      Number(value) >= 0),
+  "Enter a non-negative number or leave this field blank.",
+);
 
 export const fuelingItemDraftSchema = z.object({
-  id: z.string().min(1).max(100),
-  product: z.string().trim().min(1, "Enter a product name.").max(200),
+  id: storedText(100).refine((text) => text.length > 0),
+  product: storedText(200).refine((text) => text.length > 0),
   segment: fuelingSegmentSchema,
-  labelGrams: numericTextSchema,
-  labelSource: z.string().max(200),
-  plannedTime: numericTextSchema,
-  plannedServings: numericTextSchema,
-  actualTime: numericTextSchema,
-  consumedServings: numericTextSchema,
+  labelGrams: storedNumericTextSchema,
+  labelSource: storedText(200),
+  plannedTime: storedNumericTextSchema,
+  plannedServings: storedNumericTextSchema,
+  actualTime: storedNumericTextSchema,
+  consumedServings: storedNumericTextSchema,
 });
 
 export const fuelingRehearsalItemsSchema = z
   .array(fuelingItemDraftSchema)
+  .max(100);
+export const fuelingRehearsalSaveSchema = z
+  .array(
+    fuelingItemDraftSchema.extend({
+      product: fuelingItemDraftSchema.shape.product.refine(
+        (value) => value.trim() !== "",
+        "Enter a product name.",
+      ),
+      labelGrams: numericTextSchema,
+      plannedTime: numericTextSchema,
+      plannedServings: numericTextSchema,
+      actualTime: numericTextSchema,
+      consumedServings: numericTextSchema,
+    }),
+  )
   .max(100);
 export type FuelingItemDraft = z.infer<typeof fuelingItemDraftSchema>;
 
