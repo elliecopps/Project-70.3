@@ -24,6 +24,7 @@ import {
 import { palette } from "../../components/ui/palette";
 import { AvailabilitySettings } from "../availability/AvailabilitySettings";
 import { mentionsWorkTrip } from "../availability/model";
+import { TrainingPositionCard } from "./TrainingPositionCard";
 
 const emptyContext: CoachingContext = {
   experience_and_baseline: "",
@@ -249,6 +250,7 @@ export function CoachScreen({
   return (
     <Screen title="Coach" demo={false}>
       {weeklyReview}
+      <TrainingPositionCard />
       {availabilityEnabled && (
         <AvailabilitySettings
           tripMessage={tripMessage}

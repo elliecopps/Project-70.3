@@ -46,3 +46,10 @@ Store the OpenAI key in Supabase only. Use a project spending alert alongside th
 2. Choose **Add work trip**, or send a phrase such as “I’m away for work Tuesday through Thursday” and use **Review work trip dates and access** in the conversation. Check the displayed date range and adjust the access if this trip is an exception. Cancel first to verify no trip was saved. Reopen, confirm, and verify only the trip is added. Workouts stay on their existing dates.
 3. To include availability in live weekly planning replies, turn on **Availability sharing** and save. Only the weekly planning topic includes shared pool days, work travel access, and up to six upcoming or ongoing confirmed trips. Turn off sharing to exclude this structured availability from future requests. Sending details directly in a chat message follows the normal chat disclosure.
 4. Check that a second account starts with its own settings and cannot see the first account’s trips.
+
+## Confirm phase and week for an existing plan
+
+1. Open **Coach → Current plan position**. If several plans are active, choose the one you want to update. The card shows the plan name and version.
+2. Select the phase you have reached and enter a Monday and the plan week number on that date. For a synthetic later-week test, use your current planning week as the anchor and enter week 8. Save and reload to verify the confirmed phase, anchor and calculated week.
+3. Change the position in a second signed-in session. Check that the first session must reload before saving different values. Also confirm that position edits preserve workout dates, workout history and the plan revision number.
+4. Check that a second athlete cannot read or edit the first athlete's position.
