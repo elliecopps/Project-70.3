@@ -3,6 +3,7 @@ import { SessionControls } from "./SessionControls";
 import { weeklyTotals } from "./activities";
 import { WeeklyComparison } from "./WeeklyComparison";
 import { ActivityForm } from "./ActivityForm";
+import { TcxImport } from "./TcxImport";
 import { GoalForm, WorkoutForm, PlanImportForm } from "./PlannerForms";
 import { useState } from "react";
 import { useRouter } from "expo-router";
@@ -467,6 +468,7 @@ export function PersonalProgress() {
             title="Record unplanned activity"
             onPress={() => setLogging(true)}
           />
+          <TcxImport />
           {logging && (
             <ActivityForm session={null} onClose={() => setLogging(false)} />
           )}

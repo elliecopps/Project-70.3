@@ -40,6 +40,7 @@ const activity: Activity = {
   elapsed_seconds: 2700,
   distance_meters: null,
   notes: null,
+  source: "manual",
   reported_fatigue: null,
   reported_pace_target: null,
 };

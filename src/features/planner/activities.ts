@@ -10,6 +10,7 @@ export const activityInputSchema = z.object({
   elapsed_seconds: z.number().int().positive().max(604800),
   distance_meters: z.number().positive().max(1000000).nullable(),
   notes: z.string().max(2000).nullable(),
+  source: z.enum(["manual", "tcx"]).default("manual"),
   reported_fatigue: z.enum(["usual", "unusually_tired"]).nullish(),
   reported_pace_target: z.enum(["met", "missed", "no_target"]).nullish(),
 });
@@ -37,19 +38,62 @@ export async function loadActivities() {
   }
 }
 export async function recordActivity(value: ActivityInput) {
-  const input = activityInputSchema.parse(value);
+  return insertActivity(
+    activityInputSchema.parse(value),
+    await activityOwner(),
+  );
+}
+
+async function activityOwner() {
   const {
     data: { user },
     error: authError,
   } = await backend().auth.getUser();
   if (!user || authError) throw new Error("Sign in again");
+  return user.id;
+}
+
+async function insertActivity(input: ActivityInput, owner: string) {
   const { data, error } = await backend()
     .from("completed_activities")
-    .insert({ ...input, user_id: user.id })
+    .insert({ ...input, user_id: owner })
     .select()
     .single();
   if (error) throw error;
   return activitySchema.parse(data);
+}
+
+export async function recordImportedActivity(value: ActivityInput) {
+  const input = activityInputSchema.parse(value);
+  const owner = await activityOwner();
+  try {
+    return {
+      activity: await insertActivity(input, owner),
+      outcome: "saved",
+    } as const;
+  } catch (insertError) {
+    const { data, error } = await backend()
+      .from("completed_activities")
+      .select("*")
+      .eq("user_id", owner)
+      .eq("sport", input.sport)
+      .eq("started_at", input.started_at)
+      .maybeSingle();
+    if (error || data === null) throw insertError;
+
+    const activity = activitySchema.parse(data);
+    const distance = input.distance_meters;
+    // PostgreSQL stores distance to two decimal places.
+    const storedDistance =
+      distance === null
+        ? null
+        : Math.round((distance + Number.EPSILON * distance) * 100) / 100;
+    const matches =
+      activity.source === input.source &&
+      activity.elapsed_seconds === input.elapsed_seconds &&
+      activity.distance_meters === storedDistance;
+    return { activity, outcome: matches ? "existing" : "conflict" } as const;
+  }
 }
 
 export async function linkActivityToSession(

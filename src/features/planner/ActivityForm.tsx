@@ -100,6 +100,7 @@ export function ActivityForm({
         elapsed_seconds: Number(minutes) * 60,
         distance_meters: meters ? Number(meters) : null,
         notes: notes || null,
+        source: "manual",
         reported_fatigue: fatigue ?? null,
         reported_pace_target: paceTarget ?? null,
       });
