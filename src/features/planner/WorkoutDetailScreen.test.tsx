@@ -90,6 +90,7 @@ it("keeps recording recovery open after a linked actual arrives", async () => {
         elapsed_seconds: 1500,
         distance_meters: null,
         notes: null,
+        source: "manual",
       },
     ];
     await rerender(<WorkoutDetailRoute />);
