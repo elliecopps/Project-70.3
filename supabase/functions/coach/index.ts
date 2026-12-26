@@ -442,6 +442,7 @@ function createDependencies(): CoachDependencies {
               select:
                 "id,sport,started_at,elapsed_seconds,distance_meters,average_heart_rate_bpm,average_power_watts,notes,created_at",
               user_id: `eq.${userId}`,
+              source: "eq.manual",
               order: "started_at.desc",
               limit: "12",
             },

@@ -33,6 +33,7 @@ it("totals actual records separately, retaining unknown distances and timezone b
     elapsed_seconds: 900,
     distance_meters: null,
     notes: null,
+    source: "manual" as const,
   };
   const swim = weeklyTotals(
     sessions,

@@ -10,6 +10,7 @@ export const activityInputSchema = z.object({
   elapsed_seconds: z.number().int().positive().max(604800),
   distance_meters: z.number().positive().max(1000000).nullable(),
   notes: z.string().max(2000).nullable(),
+  source: z.enum(["manual", "tcx"]).default("manual"),
   reported_fatigue: z.enum(["usual", "unusually_tired"]).nullish(),
   reported_pace_target: z.enum(["met", "missed", "no_target"]).nullish(),
 });
