@@ -6,7 +6,7 @@ import {
 } from "@testing-library/react-native";
 import * as DocumentPicker from "expo-document-picker";
 import { TcxImport } from "./TcxImport";
-import { recordActivity } from "./activities";
+import { recordImportedActivity } from "./activities";
 import { readTcxAsset } from "./tcxFile";
 
 const mockSetActivity = jest.fn();
@@ -17,12 +17,12 @@ jest.mock("expo-document-picker", () => ({ getDocumentAsync: jest.fn() }));
 jest.mock("./tcxFile", () => ({ readTcxAsset: jest.fn() }));
 jest.mock("./activities", () => ({
   activityInputSchema: { parse: (value: unknown) => value },
-  recordActivity: jest.fn(),
+  recordImportedActivity: jest.fn(),
 }));
 
 const picker = jest.mocked(DocumentPicker.getDocumentAsync);
 const readAsset = jest.mocked(readTcxAsset);
-const saveActivity = jest.mocked(recordActivity);
+const saveActivity = jest.mocked(recordImportedActivity);
 
 it("previews a selected summary and saves it as an unlinked TCX actual", async () => {
   picker.mockResolvedValue({
@@ -52,7 +52,10 @@ it("previews a selected summary and saves it as an unlinked TCX actual", async (
     notes: null,
     source: "tcx",
   };
-  saveActivity.mockResolvedValue(saved as never);
+  saveActivity.mockResolvedValue({
+    activity: saved as never,
+    outcome: "saved",
+  });
 
   await render(<TcxImport />);
   await fireEvent.press(screen.getByText("Choose TCX file"));

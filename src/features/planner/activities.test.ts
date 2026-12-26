@@ -1,4 +1,9 @@
-import { activityInputSchema, weeklyTotals } from "./activities";
+import { backend } from "../../lib/supabase";
+import {
+  activityInputSchema,
+  recordImportedActivity,
+  weeklyTotals,
+} from "./activities";
 import { SessionRow } from "./schema";
 jest.mock("../../lib/supabase", () => ({ backend: jest.fn() }));
 it("totals actual records separately, retaining unknown distances and timezone boundaries", () => {
@@ -52,3 +57,61 @@ it("totals actual records separately, retaining unknown distances and timezone b
     activityInputSchema.safeParse({ ...activity, elapsed_seconds: 0 }).success,
   ).toBe(false);
 });
+
+it.each([
+  { elapsed: 600, source: "tcx", outcome: "existing" },
+  { elapsed: 601, source: "tcx", outcome: "conflict" },
+  { elapsed: 600, source: "manual", outcome: "conflict" },
+])(
+  "recovers a failed import insert as $outcome using only the signed-in athlete's exact start",
+  async ({ elapsed, source, outcome }) => {
+    const input = activityInputSchema.parse({
+      planned_session_id: null,
+      sport: "run",
+      started_at: "2027-01-05T09:00:00-06:00",
+      time_zone: "UTC",
+      elapsed_seconds: 600,
+      distance_meters: 1500.125,
+      notes: null,
+      source: "tcx",
+    });
+    const existing = {
+      ...input,
+      id: "50000000-0000-4000-8000-000000000005",
+      started_at: "2027-01-05T15:00:00Z",
+      elapsed_seconds: elapsed,
+      distance_meters: 1500.13,
+      source,
+    };
+    const query = {
+      eq: jest.fn().mockReturnThis(),
+      maybeSingle: jest.fn().mockResolvedValue({ data: existing, error: null }),
+      insert: jest.fn().mockReturnThis(),
+      select: jest.fn().mockReturnThis(),
+      single: jest
+        .fn()
+        .mockResolvedValue({ data: null, error: { code: "503" } }),
+    };
+    jest.mocked(backend).mockReturnValue({
+      auth: {
+        getUser: jest
+          .fn()
+          .mockResolvedValue({
+            data: { user: { id: "athlete" } },
+            error: null,
+          }),
+      },
+      from: jest.fn().mockReturnValue(query),
+    } as unknown as ReturnType<typeof backend>);
+
+    await expect(recordImportedActivity(input)).resolves.toMatchObject({
+      activity: existing,
+      outcome,
+    });
+    expect(query.eq.mock.calls).toEqual([
+      ["user_id", "athlete"],
+      ["sport", "run"],
+      ["started_at", input.started_at],
+    ]);
+  },
+);

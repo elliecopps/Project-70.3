@@ -3,7 +3,7 @@ import * as DocumentPicker from "expo-document-picker";
 import { Action, Notice } from "../../components/ui/Form";
 import { Body, Card } from "../../components/ui/Screen";
 import { usePlanner } from "./PlannerProvider";
-import { activityInputSchema, recordActivity } from "./activities";
+import { activityInputSchema, recordImportedActivity } from "./activities";
 import { TcxSummary } from "./tcx";
 import { readTcxAsset } from "./tcxFile";
 
@@ -69,20 +69,20 @@ export function TcxImport() {
         reported_fatigue: null,
         reported_pace_target: null,
       });
-      setActivity(await recordActivity(input));
+      const { activity, outcome } = await recordImportedActivity(input);
+      setActivity(activity);
       setSummary(null);
+      const messages = {
+        saved:
+          "TCX activity saved. Review any planned-workout match separately in Progress.",
+        existing: "This TCX activity is already in Progress.",
+        conflict:
+          "An activity with different details already exists for this sport and start. Review it in Progress.",
+      };
+      setMessage(messages[outcome]);
+    } catch {
       setMessage(
-        "TCX activity saved. Review any planned-workout match separately in Progress.",
-      );
-    } catch (error) {
-      const code =
-        typeof error === "object" && error !== null && "code" in error
-          ? error.code
-          : undefined;
-      setMessage(
-        code === "23505"
-          ? "An activity already exists for this sport and start. Refresh Progress to review it."
-          : "Could not confirm this save. Refresh Progress to check for the activity before retrying.",
+        "Could not confirm this save. Your review is still open. Try saving again when connected.",
       );
     } finally {
       setBusy(false);
