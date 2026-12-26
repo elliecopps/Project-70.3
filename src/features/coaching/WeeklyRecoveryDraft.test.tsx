@@ -3,11 +3,15 @@ import { mondayOf, shiftDate, todayInZone } from "../planner/schema";
 import { WeeklyRecoveryDraft } from "./WeeklyRecoveryDraft";
 
 const mockLoad = jest.fn();
+const mockLoadCoachingContext = jest.fn();
 const mockDraft = jest.fn();
 const mockPlanner = jest.fn();
 jest.mock("./planProposals", () => ({
   loadWeeklyReviewContext: () => mockLoad(),
   draftRecoveryProposal: (...args: unknown[]) => mockDraft(...args),
+}));
+jest.mock("./repository", () => ({
+  loadCoachingContext: () => mockLoadCoachingContext(),
 }));
 jest.mock("../account/AccountProvider", () => ({
   useAccount: () => ({ session: { user: { id: "athlete" } } }),
@@ -30,12 +34,16 @@ const activity = (id: string, date: string) => ({
   sport: "bike",
   planned_session_id: null,
   reported_fatigue: "unusually_tired",
+  time_zone: "UTC",
+  elapsed_seconds: 3661,
+  source: "fit",
   started_at: `${date}T12:00:00Z`,
 });
 
 beforeEach(() => {
   jest.resetAllMocks();
   mockLoad.mockResolvedValue({ timeZone: "UTC", candidates: [candidate] });
+  mockLoadCoachingContext.mockResolvedValue({ experience_and_baseline: "" });
   mockDraft.mockResolvedValue(undefined);
 });
 
@@ -72,6 +80,33 @@ it("uses past reports and drafts only after the athlete supplies context and pic
     "A recent trip disrupted my sleep.",
   );
   expect(onDraft).toHaveBeenCalledTimes(1);
+});
+
+it("shows four completed local weeks with activity time, source, unlinked and missing evidence", async () => {
+  mockPlanner.mockReturnValue({
+    sessions: [],
+    activities: [activity("recorded-fit", lastWeek)],
+  });
+  await render(
+    <WeeklyRecoveryDraft
+      hasPendingProposal={false}
+      rejectedSessionIds={[]}
+      onDraft={jest.fn()}
+    />,
+  );
+  expect(await screen.findByText("Week of " + lastWeek)).toBeTruthy();
+  expect(
+    screen.getByText(/bike: 1 recorded activity · FIT elapsed: 1, 1h 1m/),
+  ).toBeTruthy();
+  expect(screen.getByText(/Unlinked recorded activities: 1/)).toBeTruthy();
+  expect(
+    screen.getAllByText(
+      "No completed activities recorded; planned sessions may be unlogged.",
+    ),
+  ).toHaveLength(3);
+  expect(
+    screen.getByText(/Current training baseline has not been recorded/),
+  ).toBeTruthy();
 });
 
 it("ignores future activity timestamps even when they fall on today's UTC date", async () => {
