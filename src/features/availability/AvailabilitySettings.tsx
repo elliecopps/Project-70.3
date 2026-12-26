@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Modal, View } from "react-native";
+import { AccessibilityInfo, Modal, Platform, View } from "react-native";
 import { Action, Field, Notice } from "../../components/ui/Form";
 import { Body, Card, Screen } from "../../components/ui/Screen";
 import { useAccount } from "../account/AccountProvider";
@@ -219,11 +219,39 @@ export function AvailabilitySettings({
     }
   }
 
-  if (!session) return null;
+  async function refreshTrips() {
+    setBusy(true);
+    setError("");
+    try {
+      const result = await loadAvailability();
+      setTrips(result.trips);
+      setHasMoreTrips(result.hasMoreTrips);
+    } catch {
+      setError(
+        "Could not refresh your work trips. Check your connection and try again.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
   const preview =
-    timeZone && localDateSchema.safeParse(previewDate).success
+    !hasMoreTrips && timeZone && localDateSchema.safeParse(previewDate).success
       ? trainingAccessOn(previewDate, savedDefaults, trips)
       : null;
+  const previewText = preview
+    ? `${preview.source === "trip" ? "Confirmed work trips" : "Usual availability"} · Pool: ${preview.pool} · Bike: ${preview.bike}.${
+        preview.pool === "conflicting" || preview.bike === "conflicting"
+          ? " Review your overlapping trips."
+          : ""
+      }`
+    : "";
+  useEffect(() => {
+    if (Platform.OS === "ios" && expanded && previewText)
+      AccessibilityInfo.announceForAccessibility(previewText);
+  }, [expanded, previewText]);
+
+  if (!session) return null;
   return (
     <Card title="Training availability">
       <Body>
@@ -247,7 +275,7 @@ export function AvailabilitySettings({
                   <Action
                     title="Refresh trips"
                     disabled={busy}
-                    onPress={() => setAttempt((value) => value + 1)}
+                    onPress={() => void refreshTrips()}
                   />
                 </>
               ) : (
@@ -259,20 +287,7 @@ export function AvailabilitySettings({
                     placeholder={todayInZone(timeZone)}
                   />
                   <View accessibilityLiveRegion="polite">
-                    {preview && (
-                      <Body>
-                        {preview.source === "trip"
-                          ? "Confirmed work trips"
-                          : "Usual availability"}
-                        {" · Pool: "}
-                        {preview.pool}
-                        {" · Bike: "}
-                        {preview.bike}.
-                        {(preview.pool === "conflicting" ||
-                          preview.bike === "conflicting") &&
-                          " Review your overlapping trips."}
-                      </Body>
-                    )}
+                    {previewText && <Body>{previewText}</Body>}
                     {previewDate !== "" && !preview && (
                       <Body>Enter a valid date.</Body>
                     )}

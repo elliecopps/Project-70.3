@@ -159,6 +159,9 @@ it("withholds a date check after removing a trip from a partial list", async () 
     await screen.findByRole("button", { name: "Manage availability" }),
   );
   await fireEvent.press(
+    screen.getByRole("button", { name: "Pool days unspecified" }),
+  );
+  await fireEvent.press(
     screen.getByRole("button", { name: "Remove work trip" }),
   );
   await fireEvent.press(
@@ -173,4 +176,7 @@ it("withholds a date check after removing a trip from a partial list", async () 
   expect(
     await screen.findByLabelText(/Check saved access on a date/),
   ).toBeTruthy();
+  expect(
+    screen.getByRole("button", { name: "Pool days unspecified" }),
+  ).toBeSelected();
 });
