@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { View } from "react-native";
 import { Action, Field, Notice } from "../../components/ui/Form";
 import { Body, Card } from "../../components/ui/Screen";
 import { useAccount } from "../account/AccountProvider";
@@ -11,11 +10,10 @@ import {
   loadWeeklyReviewContext,
 } from "./planProposals";
 import { loadCoachingContext } from "./repository";
+import { RecentTrainingEvidence } from "./RecentTrainingEvidence";
 import { buildWeeklyReview, WeeklyReviewWeek } from "./weeklyReview";
 
-type ReviewContext = Awaited<ReturnType<typeof loadWeeklyReviewContext>> & {
-  baseline: string | null;
-};
+type ReviewContext = Awaited<ReturnType<typeof loadWeeklyReviewContext>>;
 
 export function WeeklyRecoveryDraft({
   previousReason,
@@ -36,6 +34,7 @@ export function WeeklyRecoveryDraft({
     error: trainingError,
   } = usePlanner();
   const [review, setReview] = useState<ReviewContext>();
+  const [baseline, setBaseline] = useState<string | null>();
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -44,16 +43,16 @@ export function WeeklyRecoveryDraft({
 
   useEffect(() => {
     let active = true;
-    void Promise.all([
-      loadWeeklyReviewContext(),
-      loadCoachingContext().catch(() => null),
-    ])
-      .then(([data, coaching]) => {
-        if (active)
-          setReview({
-            ...data,
-            baseline: coaching?.experience_and_baseline ?? null,
-          });
+    void loadCoachingContext()
+      .then((context) => {
+        if (active) setBaseline(context.experience_and_baseline);
+      })
+      .catch(() => {
+        if (active) setBaseline(null);
+      });
+    void loadWeeklyReviewContext()
+      .then((data) => {
+        if (active) setReview(data);
       })
       .catch(() => {
         if (active)
@@ -94,9 +93,6 @@ export function WeeklyRecoveryDraft({
   const today = todayInZone(timeZone, now);
   const thisWeek = mondayOf(today);
   const lastWeek = shiftDate(thisWeek, -7);
-  const recentWeeks = [1, 2, 3, 4].map((offset) =>
-    shiftDate(thisWeek, -7 * offset),
-  );
   const recorded = activities.filter(
     (activity) => new Date(activity.started_at) <= now,
   );
@@ -196,93 +192,18 @@ export function WeeklyRecoveryDraft({
 
   return (
     <>
-      <Card title="Recent training evidence">
-        <Body>
-          Four completed local weeks in {timeZone}. Activities are grouped by
-          their start date in this timezone. Recorded time and source are shown
-          as entered; they do not establish tolerance or a training threshold.
-        </Body>
-        {review.baseline === null ? (
-          <Body>Current training baseline could not be checked.</Body>
-        ) : !review.baseline.trim() ? (
-          <Body>
-            Current training baseline has not been recorded in coaching context.
-          </Body>
-        ) : null}
-        {recentWeeks.map((weekStart) => {
-          const { activities: weekActivities } = weeklyTrainingRecord(
-            sessions,
-            recorded,
-            weekStart,
-            timeZone,
-          );
-          return (
-            <View key={weekStart}>
-              <Body>Week of {weekStart}</Body>
-              {(["swim", "bike", "run", "strength"] as const).map((sport) => {
-                const items = weekActivities.filter(
-                  (item) => item.sport === sport,
-                );
-                if (items.length === 0) return null;
-                const sourceLabel = {
-                  manual: "manual reported",
-                  tcx: "TCX lap",
-                  fit: "FIT elapsed",
-                } as const;
-                const sources = (["manual", "tcx", "fit"] as const)
-                  .map((source) => {
-                    const sourceItems = items.filter(
-                      (item) => item.source === source,
-                    );
-                    const count = sourceItems.length;
-                    const seconds = Math.round(
-                      sourceItems.reduce(
-                        (total, item) => total + item.elapsed_seconds,
-                        0,
-                      ),
-                    );
-                    const hours = Math.floor(seconds / 3600);
-                    const minutes = Math.round((seconds % 3600) / 60);
-                    return count
-                      ? `${sourceLabel[source]}: ${count}, ${hours}h ${minutes}m`
-                      : "";
-                  })
-                  .filter(Boolean)
-                  .join(" · ");
-                return (
-                  <Body key={sport}>
-                    {sport}: {items.length} recorded{" "}
-                    {items.length === 1 ? "activity" : "activities"} · {sources}
-                  </Body>
-                );
-              })}
-              {weekActivities.some(
-                (item) => item.planned_session_id === null,
-              ) ? (
-                <Body>
-                  Unlinked recorded activities:{" "}
-                  {
-                    weekActivities.filter(
-                      (item) => item.planned_session_id === null,
-                    ).length
-                  }
-                  ; included once in sport totals.
-                </Body>
-              ) : null}
-              {weekActivities.length === 0 && (
-                <Body>
-                  No completed activities recorded; planned sessions may be
-                  unlogged.
-                </Body>
-              )}
-            </View>
-          );
-        })}
-        <Body>
-          Unlinked or missing activity records do not establish what training
-          was completed.
-        </Body>
-      </Card>
+      <RecentTrainingEvidence
+        activities={activities}
+        sessions={sessions}
+        thisWeek={thisWeek}
+        timeZone={timeZone}
+        baseline={baseline}
+        refreshBaseline={() => {
+          setBaseline(undefined);
+          setAttempt((value) => value + 1);
+        }}
+        busy={busy}
+      />
       <Card title="Training check-in">
         {analysis.followUpQuestions.slice(0, 3).map((question) => (
           <Body key={question}>{question}</Body>

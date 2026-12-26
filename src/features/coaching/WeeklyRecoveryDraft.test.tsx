@@ -84,7 +84,7 @@ it("uses past reports and drafts only after the athlete supplies context and pic
 
 it("shows four completed local weeks with activity time, source, unlinked and missing evidence", async () => {
   mockPlanner.mockReturnValue({
-    sessions: [],
+    sessions: [{ ...candidate, scheduled_date: lastWeek, status: "planned" }],
     activities: [activity("recorded-fit", lastWeek)],
   });
   await render(
@@ -96,16 +96,17 @@ it("shows four completed local weeks with activity time, source, unlinked and mi
   );
   expect(await screen.findByText("Week of " + lastWeek)).toBeTruthy();
   expect(
-    screen.getByText(/bike: 1 recorded activity · FIT elapsed: 1, 1h 1m/),
+    screen.getByText(/bike: 1 recorded activity · FIT elapsed: 1, 61 min/),
+  ).toBeTruthy();
+  expect(
+    screen.getByText(/Planned workouts without a confirmed activity: 1/),
   ).toBeTruthy();
   expect(screen.getByText(/Unlinked recorded activities: 1/)).toBeTruthy();
+  expect(screen.getAllByText("No completed activities recorded.")).toHaveLength(
+    3,
+  );
   expect(
-    screen.getAllByText(
-      "No completed activities recorded; planned sessions may be unlogged.",
-    ),
-  ).toHaveLength(3);
-  expect(
-    screen.getByText(/Current training baseline has not been recorded/),
+    await screen.findByText(/Current training baseline has not been recorded/),
   ).toBeTruthy();
 });
 
@@ -128,6 +129,28 @@ it("ignores future activity timestamps even when they fall on today's UTC date",
   expect(
     await screen.findByText(/Log optional fatigue and pace feedback/),
   ).toBeTruthy();
+  expect(
+    screen.queryByRole("button", { name: "Draft recovery change" }),
+  ).toBeNull();
+});
+
+it("does not turn older recorded fatigue into a current recovery draft", async () => {
+  const olderWeek = shiftDate(lastWeek, -7);
+  mockPlanner.mockReturnValue({
+    sessions: [],
+    activities: [
+      activity("older-one", olderWeek),
+      activity("older-two", shiftDate(olderWeek, 1)),
+    ],
+  });
+  await render(
+    <WeeklyRecoveryDraft
+      hasPendingProposal={false}
+      rejectedSessionIds={[]}
+      onDraft={jest.fn()}
+    />,
+  );
+  expect(await screen.findByText(`Week of ${olderWeek}`)).toBeTruthy();
   expect(
     screen.queryByRole("button", { name: "Draft recovery change" }),
   ).toBeNull();
