@@ -149,7 +149,7 @@ export async function approvePlanProposal(id: string) {
       );
     }
     throw new Error(
-      "Could not confirm approval. Refresh proposals and your calendar before retrying.",
+      "Could not confirm approval. You can retry this approval or refresh to check the proposal status.",
     );
   }
 }
