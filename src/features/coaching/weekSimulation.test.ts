@@ -200,3 +200,30 @@ it("distinguishes missing pool access from a priority choice occupying the pool 
   });
   expect(noPool.issues[0]?.question).toMatch(/pool access/);
 });
+
+it.each([
+  { week: "2027-03-08", asOf: "2027-03-07", date: "2027-03-14", time: "02:30" },
+  { week: "2027-11-01", asOf: "2027-10-31", date: "2027-11-07", time: "01:30" },
+])(
+  "asks for another slot when $date $time is skipped or repeated",
+  ({ week, asOf, date, time }) => {
+    const input = {
+      ...base,
+      weekStart: week,
+      asOfDate: asOf,
+      workouts: [workout("run", "run", date)],
+      eligible: { run: [slot(date, time)] },
+    };
+    expect(simulateWeek(input)).toMatchObject({
+      status: "defer",
+      placements: [],
+      issues: [
+        { workoutId: "run", reason: expect.stringMatching(/clock change/) },
+      ],
+    });
+    expect(
+      simulateWeek({ ...input, eligible: { run: [slot(date, "03:30")] } })
+        .status,
+    ).toBe("ready");
+  },
+);

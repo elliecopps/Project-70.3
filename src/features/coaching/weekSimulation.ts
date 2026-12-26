@@ -37,10 +37,7 @@ export type WeekSimulationInput = {
   timeZone: string;
   phase: string;
   workouts: readonly WeekSimulationWorkout[];
-  /** Confirmed equipment, availability and timezone-valid local times per workout.
-   * The caller resolves clock changes before supplying a slot. The simulation
-   * compares local day and time syntax without converting to instants.
-   */
+  /** Confirmed equipment, availability and local times per workout. */
   eligible: Readonly<Record<string, readonly Candidate[]>>;
   availability: Availability;
   /** Complete confirmed trips covering the candidate dates. */
@@ -72,6 +69,38 @@ function timeKey(value: string | null) {
     /^((?:[01]\d|2[0-3]):[0-5]\d)(?::([0-5]\d)(?:\.(\d{1,6}))?)?$/.exec(value);
   if (!match) return null;
   return `${match[1]}:${match[2] ?? "00"}.${(match[3] ?? "").padEnd(6, "0")}`;
+}
+
+function localSecond(instant: number, wallClock: Intl.DateTimeFormat) {
+  const parts = Object.fromEntries(
+    wallClock.formatToParts(instant).map(({ type, value }) => [type, value]),
+  );
+  return Date.parse(
+    `${parts.year.padStart(4, "0")}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}:${parts.second}Z`,
+  );
+}
+
+/**
+ * Find nearby timezone offsets and count those that round-trip to the desired
+ * calendar time. Zero means a clock gap. Two means an ambiguous clock repeat.
+ * The wall-clock second is enough to resolve offsets; placements keep the
+ * source's original fractional precision.
+ */
+function hasUniqueLocalStart(slot: Slot, wallClock: Intl.DateTimeFormat) {
+  if (slot.time === null) return true;
+  const time = timeKey(slot.time);
+  if (!time) return false;
+  const desired = Date.parse(`${slot.date}T${time.slice(0, 8)}Z`);
+  const day = 86_400_000;
+  const samples = [desired - day, desired, desired + day];
+  const offsets = new Set(
+    samples.map((instant) => localSecond(instant, wallClock) - instant),
+  );
+  return (
+    [...offsets].filter(
+      (offset) => localSecond(desired - offset, wallClock) === desired,
+    ).length === 1
+  );
 }
 
 function sameSlot(left: Slot, right: Slot) {
@@ -152,6 +181,16 @@ export function simulateWeek(input: WeekSimulationInput): WeekSimulationResult {
       "Recovery spacing must be a nonnegative whole number of days.",
     );
   }
+  const wallClock = new Intl.DateTimeFormat("en-GB", {
+    timeZone: input.timeZone,
+    hourCycle: "h23",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+  });
   const weekEnd = shiftDate(input.weekStart, 6);
   const isReviewDate = (date: string) =>
     localDateSchema.safeParse(date).success &&
@@ -239,6 +278,13 @@ export function simulateWeek(input: WeekSimulationInput): WeekSimulationResult {
       return defer(
         "Confirm valid eligible slots inside the requested week.",
         workout.id,
+      );
+    }
+    if (candidates.some((slot) => !hasUniqueLocalStart(slot, wallClock))) {
+      return defer(
+        "An eligible start time is skipped or repeated by a clock change.",
+        workout.id,
+        "Can you confirm a different local start time?",
       );
     }
     slotsByWorkout.set(workout.id, candidates);
