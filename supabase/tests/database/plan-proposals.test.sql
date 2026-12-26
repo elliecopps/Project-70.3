@@ -1,5 +1,5 @@
 begin;
-select plan(20);
+select plan(26);
 
 insert into auth.users (id, email)
 values
@@ -35,6 +35,12 @@ select is(public.approve_plan_proposal('11100000-0000-4000-8000-000000000011'),2
 select is((select scheduled_date from public.planned_sessions where id='e5000000-0000-4000-8000-000000000005'),current_setting('test.week_start')::date + 4,'approval applies reviewed date change');
 select is((select count(*) from public.plan_revision_changes),1::bigint,'approval appends a revision snapshot');
 select is((select count(*) from public.planned_session_changes),1::bigint,'approved move enters existing undo ledger');
+select is(public.approve_plan_proposal('11100000-0000-4000-8000-000000000011'),2,'approval retry returns the original applied version');
+select is((select count(*) from public.plan_revision_changes),1::bigint,'approval retry does not append a revision');
+select is((select count(*) from public.planned_session_changes),1::bigint,'approval retry does not append an undo entry');
+select set_config('request.jwt.claim.sub','b2000000-0000-4000-8000-000000000002',true);
+select throws_ok($$select public.approve_plan_proposal('11100000-0000-4000-8000-000000000011')$$,'P0002',null,'another athlete cannot replay an approved proposal');
+select set_config('request.jwt.claim.sub','a1000000-0000-4000-8000-000000000001',true);
 select is((select scheduled_date from public.planned_sessions where id='a7000000-0000-4000-8000-000000000007'),current_setting('test.week_start')::date - 7,'later-week approval leaves earlier completed plan session unchanged');
 select is((select planned_session_id from public.completed_activities where id='a8000000-0000-4000-8000-000000000008'),'a7000000-0000-4000-8000-000000000007'::uuid,'later-week approval preserves the earlier actual link');
 select is((public.undo_session_move('e5000000-0000-4000-8000-000000000005')).scheduled_date,current_setting('test.week_start')::date + 1,'approved move can be undone through the existing ledger');
@@ -54,6 +60,8 @@ insert into public.plan_proposals(id,user_id,training_plan_id,week_start,base_pl
 values ('44400000-0000-4000-8000-000000000044','a1000000-0000-4000-8000-000000000001','c3000000-0000-4000-8000-000000000003',current_setting('test.week_start')::date,2,'Reduce load','Skip the selected swim.','[{"session_id":"f6000000-0000-4000-8000-000000000006","patch":{"status":"skipped"}}]');
 select is(public.approve_plan_proposal('44400000-0000-4000-8000-000000000044'),3,'owner can approve a single skipped-session patch');
 select is((select status from public.planned_sessions where id='f6000000-0000-4000-8000-000000000006'),'skipped','approved rest option marks only its target skipped');
+select is(public.approve_plan_proposal('11100000-0000-4000-8000-000000000011'),2,'replay still returns the original version after the next approval');
+select throws_ok($$select public.approve_plan_proposal('22200000-0000-4000-8000-000000000022')$$,'55000',null,'a rejected proposal cannot be approved');
 select throws_ok($$insert into public.plan_proposals(user_id,training_plan_id,week_start,base_plan_version,reason,explanation,changes) values('a1000000-0000-4000-8000-000000000001','c3000000-0000-4000-8000-000000000003',current_setting('test.week_start')::date,3,'Malformed','Bad time','[{"session_id":"e5000000-0000-4000-8000-000000000005","patch":{"scheduled_time":"24:00"}}]')$$,'22023',null,'noncanonical schedule input is rejected');
 select throws_ok($$insert into public.plan_proposals(user_id,training_plan_id,week_start,base_plan_version,reason,explanation,changes,status) values('a1000000-0000-4000-8000-000000000001','c3000000-0000-4000-8000-000000000003',current_setting('test.week_start')::date,3,'Forged','Forged decision','[{"session_id":"e5000000-0000-4000-8000-000000000005","patch":{"status":"skipped"}}]','approved')$$,'42501',null,'client cannot forge an approved proposal');
 select * from finish();
