@@ -1,13 +1,15 @@
 import { useEffect, useState } from "react";
-import { Modal } from "react-native";
+import { AccessibilityInfo, Modal, Platform, View } from "react-native";
 import { Action, Field, Notice } from "../../components/ui/Form";
 import { Body, Card, Screen } from "../../components/ui/Screen";
 import { useAccount } from "../account/AccountProvider";
 import { friendlyError } from "../account/model";
-import { todayInZone } from "../planner/schema";
+import { localDateSchema, todayInZone } from "../planner/schema";
 import {
   Availability,
   emptyAvailability,
+  savedTripListLimit,
+  trainingAccessOn,
   weekdays,
   WorkTrip,
   WorkTripInput,
@@ -63,9 +65,11 @@ export function AvailabilitySettings({
   const [settings, setSettings] = useState<Availability>(emptyAvailability);
   const [savedDefaults, setSavedDefaults] =
     useState<Availability>(emptyAvailability);
+  const [hasMoreTrips, setHasMoreTrips] = useState(false);
   const [trips, setTrips] = useState<WorkTrip[]>([]);
   const [editedDraft, setDraft] = useState<WorkTripInput | null>(null);
   const [timeZone, setTimeZone] = useState<string>();
+  const [previewDate, setPreviewDate] = useState("");
   const [expanded, setExpanded] = useState(false);
   const [busy, setBusy] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -82,6 +86,7 @@ export function AvailabilitySettings({
         setSettings(result.settings);
         setSavedDefaults(result.settings);
         setTrips(result.trips);
+        setHasMoreTrips(result.hasMoreTrips);
         setTimeZone(result.timeZone);
       })
       .catch(() => {
@@ -214,6 +219,38 @@ export function AvailabilitySettings({
     }
   }
 
+  async function refreshTrips() {
+    setBusy(true);
+    setError("");
+    try {
+      const result = await loadAvailability();
+      setTrips(result.trips);
+      setHasMoreTrips(result.hasMoreTrips);
+    } catch {
+      setError(
+        "Could not refresh your work trips. Check your connection and try again.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const preview =
+    !hasMoreTrips && timeZone && localDateSchema.safeParse(previewDate).success
+      ? trainingAccessOn(previewDate, savedDefaults, trips)
+      : null;
+  const previewText = preview
+    ? `${preview.source === "trip" ? "Confirmed work trips" : "Usual availability"} · Pool: ${preview.pool} · Bike: ${preview.bike}.${
+        preview.pool === "conflicting" || preview.bike === "conflicting"
+          ? " Review your overlapping trips."
+          : ""
+      }`
+    : "";
+  useEffect(() => {
+    if (Platform.OS === "ios" && expanded && previewText)
+      AccessibilityInfo.announceForAccessibility(previewText);
+  }, [expanded, previewText]);
+
   if (!session) return null;
   return (
     <Card title="Training availability">
@@ -229,6 +266,34 @@ export function AvailabilitySettings({
           />
           {expanded && (
             <>
+              {hasMoreTrips ? (
+                <>
+                  <Body>
+                    Date checks require the full trip history. This list shows
+                    up to {savedTripListLimit} recent trips.
+                  </Body>
+                  <Action
+                    title="Refresh trips"
+                    disabled={busy}
+                    onPress={() => void refreshTrips()}
+                  />
+                </>
+              ) : (
+                <>
+                  <Field
+                    label="Check saved access on a date (YYYY-MM-DD)"
+                    value={previewDate}
+                    onChangeText={setPreviewDate}
+                    placeholder={todayInZone(timeZone)}
+                  />
+                  <View accessibilityLiveRegion="polite">
+                    {previewText && <Body>{previewText}</Body>}
+                    {previewDate !== "" && !preview && (
+                      <Body>Enter a valid date.</Body>
+                    )}
+                  </View>
+                </>
+              )}
               <Body>
                 Usual pool days. Leave them unspecified if your access changes
                 from week to week.

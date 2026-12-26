@@ -1,4 +1,9 @@
-import { workTripDates, workTripInputSchema } from "./model";
+import {
+  emptyAvailability,
+  trainingAccessOn,
+  workTripDates,
+  workTripInputSchema,
+} from "./model";
 
 it("returns editable dates for work travel across a week boundary", () => {
   expect(
@@ -40,4 +45,36 @@ it("preserves explicit unknown access and rejects backwards date ranges", () => 
   expect(
     workTripInputSchema.safeParse({ ...trip, ends_on: "2027-01-08" }).success,
   ).toBe(false);
+});
+
+it("checks saved local-day access with inclusive trips and conflicting overlaps", () => {
+  const settings = { ...emptyAvailability, pool_weekdays: [1, 6] };
+  const trip = {
+    id: "trip",
+    starts_on: "2027-03-14",
+    ends_on: "2027-03-15",
+    pool_access: false,
+    bike_access: null,
+  };
+  expect(trainingAccessOn("2027-03-13", settings, [trip])).toEqual({
+    source: "usual",
+    pool: "available",
+    bike: "unknown",
+  });
+  expect(trainingAccessOn("2027-03-15", settings, [trip])).toEqual({
+    source: "trip",
+    pool: "unavailable",
+    bike: "unknown",
+  });
+  expect(
+    trainingAccessOn("2027-03-15", settings, [
+      trip,
+      { ...trip, id: "overlap", pool_access: true, bike_access: true },
+    ]),
+  ).toEqual({ source: "trip", pool: "conflicting", bike: "unknown" });
+  expect(trainingAccessOn("2027-03-16", settings, [trip])).toEqual({
+    source: "usual",
+    pool: "unavailable",
+    bike: "unknown",
+  });
 });
