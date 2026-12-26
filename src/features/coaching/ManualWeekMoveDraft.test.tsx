@@ -30,6 +30,7 @@ const candidate = {
 
 beforeEach(() => {
   jest.resetAllMocks();
+  jest.useFakeTimers().setSystemTime(new Date("2027-03-07T12:00:00Z"));
   mockPlanner.mockReturnValue({ activities: [], loading: false, error: "" });
   mockLoadContext.mockResolvedValue({
     today: "2027-03-07",
@@ -37,6 +38,8 @@ beforeEach(() => {
     candidates: [candidate],
   });
 });
+
+afterEach(() => jest.useRealTimers());
 
 it("previews an athlete-selected move as a pending proposal without changing the calendar", async () => {
   const onDraft = jest.fn();
@@ -66,7 +69,12 @@ it("previews an athlete-selected move as a pending proposal without changing the
     screen.getByRole("button", { name: "Save proposal for review" }),
   );
 
-  expect(mockDraft).toHaveBeenCalledWith(candidate, "2027-03-12", "10:30");
+  expect(mockDraft).toHaveBeenCalledWith(
+    candidate,
+    "2027-03-12",
+    "10:30",
+    expect.any(String),
+  );
   expect(onDraft).toHaveBeenCalledTimes(1);
 });
 
@@ -93,6 +101,7 @@ it("preserves the exact existing seconds when moving only the date", async () =>
     candidate,
     "2027-03-12",
     "09:00:00.123456",
+    expect.any(String),
   );
 });
 
@@ -173,4 +182,43 @@ it("reconciles an uncertain save while retaining the entered move", async () => 
       /No pending proposal was found. Your entered move is still here/,
     ),
   ).toBeTruthy();
+});
+
+it("reloads activities and candidate sessions when the server says a workout is no longer eligible", async () => {
+  const reload = jest.fn().mockResolvedValue(undefined);
+  mockPlanner.mockReturnValue({
+    activities: [],
+    loading: false,
+    error: "",
+    reload,
+  });
+  mockDraft.mockRejectedValueOnce({ code: "P0002" });
+  const onReconcile = jest.fn();
+  await render(
+    <ManualWeekMoveDraft
+      hasPendingProposal={false}
+      onDraft={jest.fn()}
+      onReconcile={onReconcile}
+    />,
+  );
+  await fireEvent.press(
+    await screen.findByRole("button", { name: /Easy ride/ }),
+  );
+  await fireEvent.changeText(
+    screen.getByLabelText("New local date (YYYY-MM-DD)"),
+    "2027-03-12",
+  );
+  await fireEvent.press(
+    screen.getByRole("button", { name: "Save proposal for review" }),
+  );
+  expect(await screen.findByText(/The plan or workout changed/)).toBeTruthy();
+  expect(
+    screen.getByRole("button", { name: "Save proposal for review" }),
+  ).toBeDisabled();
+  expect(onReconcile).not.toHaveBeenCalled();
+  await fireEvent.press(
+    screen.getByRole("button", { name: "Retry upcoming sessions" }),
+  );
+  expect(reload).toHaveBeenCalledTimes(1);
+  expect(await screen.findByRole("button", { name: /Easy ride/ })).toBeTruthy();
 });

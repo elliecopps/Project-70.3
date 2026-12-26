@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Action, Field, Notice } from "../../components/ui/Form";
 import { Body, Card } from "../../components/ui/Screen";
 import { useAccount } from "../account/AccountProvider";
@@ -30,6 +30,7 @@ export function ManualWeekMoveDraft({
   const { session } = useAccount();
   const {
     activities,
+    reload,
     loading: trainingLoading,
     error: trainingError,
   } = usePlanner();
@@ -41,7 +42,9 @@ export function ManualWeekMoveDraft({
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [unconfirmed, setUnconfirmed] = useState(false);
+  const [stale, setStale] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const request = useRef<{ details: string; id: string } | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -116,12 +119,46 @@ export function ManualWeekMoveDraft({
           : enteredTime.data === selected.scheduled_time?.slice(0, 5)
             ? selected.scheduled_time
             : enteredTime.data;
-      await draftManualMoveProposal(selected, parsedDate.data, chosenTime);
+      const details = JSON.stringify([
+        selected.id,
+        selected.updated_at,
+        selected.plan.version,
+        parsedDate.data,
+        chosenTime,
+      ]);
+      if (request.current?.details !== details) {
+        // This is a deduplication key only. Authorization is based on the signed-in athlete.
+        request.current = {
+          details,
+          id: [Date.now(), Math.random(), Math.random()]
+            .map((value) => value.toString(36).replace(".", ""))
+            .join("-"),
+        };
+      }
+      await draftManualMoveProposal(
+        selected,
+        parsedDate.data,
+        chosenTime,
+        request.current.id,
+      );
+      request.current = null;
       setSelectedId("");
       setDate("");
       setTime("");
       onDraft();
-    } catch {
+    } catch (cause) {
+      if (
+        typeof cause === "object" &&
+        cause !== null &&
+        "code" in cause &&
+        (cause.code === "40001" || cause.code === "P0002")
+      ) {
+        setStale(true);
+        setError(
+          "The plan or workout changed. Reload upcoming sessions to review the current schedule.",
+        );
+        return;
+      }
       setUnconfirmed(true);
       setError(
         "Could not confirm whether the proposal was saved. Checking proposals before allowing another attempt…",
@@ -147,10 +184,10 @@ export function ManualWeekMoveDraft({
   return (
     <Card title="Plan a move you choose">
       <Body>
-        Select one upcoming workout and enter its new local date and time in the
-        same plan week. This preview is based on the displayed plan. After
-        saving, review the server-captured before and after values; your
-        calendar changes only after you approve it.
+        Select a workout scheduled within the next seven days. Enter its new
+        local date and time in the same plan week. This preview is based on the
+        displayed plan. After saving, review the server-captured before and
+        after values; your calendar changes only after you approve it.
       </Body>
       <Body>
         This manual move does not check access, recovery spacing, or calendar
@@ -173,7 +210,7 @@ export function ManualWeekMoveDraft({
       {candidates.map((candidate) => (
         <Action
           key={candidate.id}
-          title={`${candidate.title} · ${candidate.sport} · ${candidate.scheduled_date} · ${candidate.plan.name}`}
+          title={`${candidate.title} · ${candidate.sport} · ${candidate.scheduled_date} · ${candidate.scheduled_time?.slice(0, 5) ?? "No set time"} · ${candidate.plan.name}`}
           selected={selectedId === candidate.id}
           onPress={() => choose(candidate)}
           disabled={busy || hasPendingProposal}
@@ -209,7 +246,7 @@ export function ManualWeekMoveDraft({
           <Action
             title={busy ? "Saving proposal…" : "Save proposal for review"}
             onPress={() => void draft()}
-            disabled={busy || hasPendingProposal || unconfirmed}
+            disabled={busy || hasPendingProposal || unconfirmed || stale}
           />
         </>
       ) : null}
@@ -217,10 +254,14 @@ export function ManualWeekMoveDraft({
         <Body>Review the open proposal before preparing another.</Body>
       ) : null}
       <Notice>{error}</Notice>
-      {!loading && error.startsWith("Could not load") ? (
+      {!loading && (stale || error.startsWith("Could not load")) ? (
         <Action
           title="Retry upcoming sessions"
           onPress={() => {
+            if (stale) void reload();
+            setSelectedId("");
+            setContext(undefined);
+            setStale(false);
             setError("");
             setLoading(true);
             setAttempt((value) => value + 1);

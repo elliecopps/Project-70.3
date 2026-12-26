@@ -89,6 +89,12 @@ export function PlanProposalReview() {
     }
   }
 
+  const rejectedRecovery = proposals.filter(
+    ({ status, changes }) =>
+      status === "rejected" &&
+      changes.some(({ patch }) => patch.status === "skipped"),
+  );
+
   return (
     <Card title="Weekly plan review">
       <Body>
@@ -210,15 +216,12 @@ export function PlanProposalReview() {
             onReconcile={reconcileAfterUncertainDraft}
           />
           <WeeklyRecoveryDraft
-            previousReason={
-              proposals.find(({ status }) => status === "rejected")
-                ?.rejection_reason
-            }
-            rejectedSessionIds={proposals
-              .filter(({ status }) => status === "rejected")
-              .flatMap(({ changes }) =>
-                changes.map(({ session_id }) => session_id),
-              )}
+            previousReason={rejectedRecovery[0]?.rejection_reason}
+            rejectedSessionIds={rejectedRecovery.flatMap(({ changes }) =>
+              changes
+                .filter(({ patch }) => patch.status === "skipped")
+                .map(({ session_id }) => session_id),
+            )}
             hasPendingProposal={proposals.some(
               ({ status }) => status === "pending",
             )}
