@@ -144,9 +144,10 @@ export function PersonalToday() {
       session.scheduled_date >= start &&
       session.scheduled_date < shiftDate(start, 7),
   );
-  const weekActivities = start && athleteZone
-    ? activitiesInWeek(activities, start, athleteZone, now)
-    : [];
+  const weekActivities =
+    start && athleteZone
+      ? activitiesInWeek(activities, start, athleteZone, now)
+      : [];
   return (
     <Screen demo={false}>
       {loading ? (

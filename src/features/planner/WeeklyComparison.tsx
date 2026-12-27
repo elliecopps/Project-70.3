@@ -150,7 +150,10 @@ export function WeeklyComparison() {
         <Text accessibilityLiveRegion="polite" style={styles.range}>
           {weekRange(activeWeek)}
         </Text>
-        <Action title="Next week" onPress={() => setWeek(shiftDate(activeWeek, 7))} />
+        <Action
+          title="Next week"
+          onPress={() => setWeek(shiftDate(activeWeek, 7))}
+        />
       </View>
       <View
         accessibilityLabel="Comparison metric controls"
@@ -272,8 +275,7 @@ export function WeeklyComparison() {
         rest are not estimated. Swim distances use meters. Bike/run values use
         meters below 1 km and kilometers above it, independent of profile units.
         Unknown actual distances are excluded. Actuals use your athlete timezone
-        ({zone});
-        plans use scheduled local dates.
+        ({zone}); plans use scheduled local dates.
       </Body>
     </Card>
   );

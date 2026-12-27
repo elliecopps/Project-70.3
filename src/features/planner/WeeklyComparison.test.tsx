@@ -178,7 +178,6 @@ it("shows both a skip and its linked recording when both exist", async () => {
   ).toBeTruthy();
 });
 
-
 it("uses the athlete timezone when the device is still on Sunday", async () => {
   jest.useFakeTimers().setSystemTime(new Date("2027-01-10T23:30:00Z"));
   provide([], []);

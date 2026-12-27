@@ -120,10 +120,11 @@ export async function unlinkActivityFromSession(
   if (error) throw error;
   return activitySchema.parse(data);
 }
-export function activitiesAsOf(activities: Activity[], asOf: Date = new Date()) {
-  return activities.filter(
-    (activity) => new Date(activity.started_at) <= asOf,
-  );
+export function activitiesAsOf(
+  activities: Activity[],
+  asOf: Date = new Date(),
+) {
+  return activities.filter((activity) => new Date(activity.started_at) <= asOf);
 }
 
 export function activitiesInWeek(

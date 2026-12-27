@@ -44,13 +44,7 @@ it("totals actual records separately, retaining unknown distances and timezone b
   const week = "2027-01-04";
   const zone = "America/Chicago";
   const asOf = new Date("2027-01-06T00:00:00Z");
-  const swim = weeklyTotals(
-    sessions,
-    [activity],
-    week,
-    zone,
-    asOf,
-  )[0];
+  const swim = weeklyTotals(sessions, [activity], week, zone, asOf)[0];
   const precedingSunday = {
     ...activity,
     id: "preceding-sunday",
