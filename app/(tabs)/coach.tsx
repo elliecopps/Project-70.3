@@ -1,5 +1,4 @@
 import { CoachScreen } from "../../src/features/coaching/CoachScreen";
-import { PlanProposalReview } from "../../src/features/coaching/PlanProposalReview";
 import { backendConfig, supabase } from "../../src/lib/supabase";
 import { Body, Card, Screen } from "../../src/components/ui/Screen";
 import { SyntheticAdaptiveReview } from "../../src/features/coaching/SyntheticAdaptiveReview";
@@ -27,7 +26,5 @@ export default function Coach() {
       </Screen>
     );
   }
-  return (
-    <CoachScreen weeklyReview={<PlanProposalReview />} availabilityEnabled />
-  );
+  return <CoachScreen weeklyReviewEnabled availabilityEnabled />;
 }

@@ -157,6 +157,11 @@ it("saves and displays a topic conversation and validated reply", async () => {
       screen.getByText("I can review the schedule around that."),
     ).toBeTruthy(),
   );
+  expect(screen.queryByText(/gpt-4.1-mini/)).toBeNull();
+  await fireEvent.press(
+    screen.getByRole("button", { name: "Open Coach settings" }),
+  );
+  expect(screen.getByText(/gpt-4.1-mini.*120 input/)).toBeTruthy();
 });
 
 it("keeps a saved message retryable when the provider is unavailable", async () => {
@@ -208,6 +213,9 @@ it("turns off coaching and hides the conversation controls", async () => {
   mockRevoke.mockResolvedValue(undefined);
 
   await render(<CoachScreen />);
+  await fireEvent.press(
+    await screen.findByRole("button", { name: "Open Coach settings" }),
+  );
   await fireEvent.press(
     await screen.findByRole("button", { name: "Turn off AI coaching" }),
   );
