@@ -419,7 +419,11 @@ export function PersonalCalendar() {
       )}
       {!editingMove && <Notice>{message}</Notice>}
       <WorkoutForm onSaved={setSession} />
-      <PlanImportForm onImported={reload} />
+      <PlanImportForm
+        onImported={reload}
+        sessions={sessions}
+        calendarReady={!loading && !error}
+      />
     </Screen>
   );
 }
