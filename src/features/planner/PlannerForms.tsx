@@ -142,7 +142,11 @@ export function WorkoutForm({ onSaved }: { onSaved: (s: SessionRow) => void }) {
 }
 export function PlanImportForm({
   onImported,
+  sessions,
+  calendarReady,
 }: {
+  sessions: readonly SessionRow[];
+  calendarReady: boolean;
   onImported: () => Promise<void>;
 }) {
   const [text, setText] = useState("");
@@ -161,7 +165,7 @@ export function PlanImportForm({
     }
   }
   async function confirm() {
-    if (!preview) return;
+    if (!preview || !calendarReady) return;
     setBusy(true);
     setMessage("");
     try {
@@ -178,6 +182,25 @@ export function PlanImportForm({
       setBusy(false);
     }
   }
+  const calendarDays = new Set(
+    sessions
+      .filter((session) => session.status === "planned")
+      .map(
+        ({ scheduled_date, time_zone, sport }) =>
+          `${scheduled_date}|${time_zone}|${sport}`,
+      ),
+  );
+  const fileSlots = new Map<string, number>();
+  const reviewed = (preview?.workouts ?? []).map((workout) => {
+    const day = `${workout.date}|${workout.timeZone}|${workout.sport}`;
+    const slot = `${day}|${workout.time}`;
+    fileSlots.set(slot, (fileSlots.get(slot) ?? 0) + 1);
+    return { workout, slot, calendarMatch: calendarDays.has(day) };
+  });
+  const reviewMatches = reviewed.some(
+    ({ slot, calendarMatch }) =>
+      calendarMatch || (fileSlots.get(slot) ?? 0) > 1,
+  );
   return (
     <Card title="Bring your own plan">
       <Body>
@@ -201,11 +224,23 @@ export function PlanImportForm({
           <Body>
             {preview.name} · {preview.workouts.length} workouts
           </Body>
-          {preview.workouts.map((s, i) => (
+          {reviewed.map(({ workout: s, slot, calendarMatch }, i) => (
             <Card key={i} title={`${s.date} ${s.time} · ${s.title}`}>
               <Body>
                 {s.sport} · {s.timeZone}
               </Body>
+              {calendarMatch && (
+                <Body>
+                  Matches the date, sport, and timezone of a planned workout on
+                  your loaded Calendar.
+                </Body>
+              )}
+              {(fileSlots.get(slot) ?? 0) > 1 && (
+                <Body>
+                  Another workout in this file has the same date, sport,
+                  timezone, and start time.
+                </Body>
+              )}
               {s.steps.map((step) => (
                 <Body key={step.id}>
                   {step.label}: {step.repeats ?? 1} ×{" "}
@@ -217,10 +252,25 @@ export function PlanImportForm({
               ))}
             </Card>
           ))}
+          {reviewMatches && (
+            <Card title="Possible duplicate workouts">
+              <Body>
+                Review these workouts before appending. You can cancel and edit
+                the JSON, or import while keeping the existing Calendar.
+              </Body>
+            </Card>
+          )}
+          {!calendarReady && (
+            <Notice>Refresh your Calendar before confirming an import.</Notice>
+          )}
           <Action
-            title="Confirm plan import"
+            title={
+              reviewMatches
+                ? "Append plan and keep existing workouts"
+                : "Confirm plan import"
+            }
             onPress={() => void confirm()}
-            disabled={busy}
+            disabled={busy || !calendarReady}
           />
           <Action
             title="Cancel import"
