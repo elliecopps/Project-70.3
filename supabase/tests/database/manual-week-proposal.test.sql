@@ -1,5 +1,5 @@
 begin;
-select plan(11);
+select plan(14);
 select set_config('test.batch_week',(date_trunc('week',current_date)::date + 7)::text,true);
 
 insert into auth.users(id,email) values
@@ -47,8 +47,23 @@ select throws_ok($$select public.draft_manual_week_proposal('fixture-batch-cross
     jsonb_build_object('session_id','17000000-0000-4000-8000-000000000014','expected_updated_at',current_setting('test.batch_other_snapshot'),'scheduled_date',current_setting('test.batch_week')::date+2,'scheduled_time','09:00')))
   $$,'P0002',null,'another athlete session cannot be included');
 select is((select count(*) from public.plan_proposals),1::bigint,'cross-owner attempt has no partial proposal');
+insert into public.completed_activities(id,user_id,planned_session_id,sport,started_at,time_zone,elapsed_seconds)
+values ('17000000-0000-4000-8000-000000000006','17000000-0000-4000-8000-000000000001','17000000-0000-4000-8000-000000000005','run',now(),'UTC',1200);
+select throws_ok($$select public.approve_plan_proposal(current_setting('test.batch_proposal')::uuid)$$,'55000',null,'a newly linked activity rejects approving the batch');
+select is((select scheduled_date from public.planned_sessions where id='17000000-0000-4000-8000-000000000004'),current_setting('test.batch_week')::date,'the failure rolls back the earlier eligible move');
+delete from public.completed_activities where id='17000000-0000-4000-8000-000000000006';
 select is(public.approve_plan_proposal(current_setting('test.batch_proposal')::uuid),2,'normal approval applies the whole batch');
-select is((select count(*) from public.planned_sessions where id in ('17000000-0000-4000-8000-000000000004','17000000-0000-4000-8000-000000000005') and scheduled_date <> current_setting('test.batch_week')::date),2::bigint,'approval moves both authored sessions');
+select is(
+  (select array_agg(scheduled_date::text || ' ' || scheduled_time::text order by id) from public.planned_sessions
+    where id in ('17000000-0000-4000-8000-000000000004','17000000-0000-4000-8000-000000000005')),
+  array[(current_setting('test.batch_week')::date+1)::text || ' 09:00:00',
+    (current_setting('test.batch_week')::date+3)::text || ' 10:00:00'],
+  'approval applies both exact dates and start times'
+);
+select is(public.draft_manual_week_proposal('fixture-batch-good','17000000-0000-4000-8000-000000000003',1,
+  jsonb_build_array(
+    jsonb_build_object('session_id','17000000-0000-4000-8000-000000000004','expected_updated_at',current_setting('test.batch_snapshot1'),'scheduled_date',current_setting('test.batch_week')::date+1,'scheduled_time','09:00'),
+    jsonb_build_object('session_id','17000000-0000-4000-8000-000000000005','expected_updated_at',current_setting('test.batch_snapshot2'),'scheduled_date',current_setting('test.batch_week')::date+3,'scheduled_time','10:00'))),current_setting('test.batch_proposal')::uuid,'replay after approval returns the original receipt');
 
 select * from finish();
 rollback;

@@ -73,7 +73,7 @@ begin
         select 1 from jsonb_array_elements(p_changes) submitted(value)
         where not exists (
           select 1 from jsonb_array_elements(existing.changes) saved(value)
-          where saved.value->>'session_id' = submitted.value->>'session_id'
+          where (saved.value->>'session_id')::uuid = (submitted.value->>'session_id')::uuid
             and saved.value->'patch' = jsonb_build_object(
               'scheduled_date', submitted.value->'scheduled_date',
               'scheduled_time', submitted.value->'scheduled_time')
