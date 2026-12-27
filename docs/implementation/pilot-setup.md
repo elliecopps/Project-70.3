@@ -51,8 +51,9 @@ Store the OpenAI key in Supabase only. Use a project spending alert alongside th
 
 1. In Coach, open **Training availability → Manage availability**. Select your usual pool days and set the default pool and bike access for work trips. Save and reload to verify the defaults persist.
 2. Choose **Add work trip**, or send a phrase such as “I’m away for work Tuesday through Thursday” and use **Review work trip dates and access** in the conversation. Check the displayed date range and adjust the access if this trip is an exception. Cancel first to verify no trip was saved. Reopen, confirm, and verify only the trip is added. Workouts stay on their existing dates.
-3. To include availability in live weekly planning replies, turn on **Availability sharing** and save. Only the weekly planning topic includes shared pool days, work travel access, and up to six upcoming or ongoing confirmed trips. Turn off sharing to exclude this structured availability from future requests. Sending details directly in a chat message follows the normal chat disclosure.
-4. Check that a second account starts with its own settings and cannot see the first account’s trips.
+3. Under **Manage availability**, set the number of full days you want between hard workouts and choose any protected rest weekdays. Save and reopen the screen. A blank spacing value means unknown. Zero means you require no full day between hard workouts. **No protected rest days** is an explicit preference. Saving these values records constraints for future planning and leaves scheduled workouts as they are.
+4. To include availability in live weekly planning replies, turn on **Availability sharing** and save. Only the weekly planning topic includes shared pool days, work travel access, and up to six upcoming or ongoing confirmed trips. Turn off sharing to exclude this structured availability from future requests. Sending details directly in a chat message follows the normal chat disclosure.
+5. Check that a second account starts with its own settings and cannot see the first account’s trips.
 
 ## Confirm phase and week for an existing plan
 

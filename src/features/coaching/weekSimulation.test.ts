@@ -182,6 +182,77 @@ it("checks recovery against fixed workouts, actual dates, and moved workouts", (
   expect(fixed.issues[0]?.reason).toMatch(/recovery spacing/);
 });
 
+it("uses saved recovery spacing and preserves protected rest weekdays", () => {
+  const hardWorkouts = [
+    workout("hard-a", "bike", tuesday, { hard: true }),
+    workout("hard-b", "run", "2027-03-11", { hard: true }),
+  ];
+  const spacing = simulateWeek({
+    ...base,
+    recoveryHardDaySpacing: null,
+    availability: {
+      ...emptyAvailability,
+      hard_workout_spacing_days: 2,
+    },
+    workouts: hardWorkouts,
+    eligible: {
+      "hard-a": [slot(tuesday), slot(monday)],
+      "hard-b": [slot("2027-03-10"), slot(friday)],
+    },
+  });
+  expect(spacing.placements.map(({ date }) => date)).toEqual([monday, friday]);
+
+  const restDay = simulateWeek({
+    ...base,
+    availability: {
+      ...emptyAvailability,
+      protected_rest_weekdays: [1],
+    },
+    workouts: [workout("run", "run", monday)],
+    eligible: { run: [slot(monday), slot(tuesday)] },
+  });
+  expect(restDay.placements).toEqual([
+    { workoutId: "run", date: tuesday, time: "07:00", reason: "moved" },
+  ]);
+
+  const protectedOnly = simulateWeek({
+    ...base,
+    availability: {
+      ...emptyAvailability,
+      protected_rest_weekdays: [1],
+    },
+    workouts: [workout("run", "run", monday)],
+    eligible: { run: [slot(monday)] },
+  });
+  expect(protectedOnly.issues[0]?.reason).toMatch(/protected rest weekdays/);
+});
+
+it("treats zero spacing as no required full day between hard workouts", () => {
+  const date = "2027-03-09";
+  const result = simulateWeek({
+    ...base,
+    recoveryHardDaySpacing: null,
+    availability: {
+      ...emptyAvailability,
+      hard_workout_spacing_days: 0,
+    },
+    workouts: [
+      workout("hard-a", "run", date, { hard: true, fixed: true }),
+      workout("hard-b", "run", date, {
+        hard: true,
+        fixed: true,
+        scheduled_time: "08:00:00",
+      }),
+    ],
+    eligible: {
+      "hard-a": [slot(date)],
+      "hard-b": [slot(date, "08:00")],
+    },
+  });
+  expect(result.status).toBe("ready");
+  expect(result.placements).toHaveLength(2);
+});
+
 it("distinguishes missing pool access from a priority choice occupying the pool day", () => {
   const workouts = [
     workout("bike", "bike", monday, { priority: 10 }),

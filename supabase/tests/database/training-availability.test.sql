@@ -1,5 +1,5 @@
 begin;
-select plan(8);
+select plan(11);
 
 insert into auth.users (id, email) values
   ('40000000-0000-4000-8000-000000000001', 'availability-a@example.test'),
@@ -7,17 +7,23 @@ insert into auth.users (id, email) values
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '40000000-0000-4000-8000-000000000001', true);
 
-insert into public.training_availability (user_id, pool_weekdays, work_trip_pool_access, work_trip_bike_access)
-values ('40000000-0000-4000-8000-000000000001', array[1,6]::smallint[], false, false);
+insert into public.training_availability (user_id, pool_weekdays, work_trip_pool_access, work_trip_bike_access, hard_workout_spacing_days, protected_rest_weekdays)
+values ('40000000-0000-4000-8000-000000000001', array[1,6]::smallint[], false, false, 0, array[7]::smallint[]);
 insert into public.work_trips (user_id, starts_on, ends_on, pool_access, bike_access)
 values ('40000000-0000-4000-8000-000000000001', '2030-01-01', '2030-01-03', false, false);
 
 select is((select pool_weekdays from public.training_availability), array[1,6]::smallint[], 'owner reads recurring pool days');
 select is((select share_with_coach from public.training_availability), false, 'weekly coach sharing defaults off');
+select is((select hard_workout_spacing_days from public.training_availability), 0::smallint, 'zero full days remains distinct from unknown');
+select is((select protected_rest_weekdays from public.training_availability), array[7]::smallint[], 'owner reads confirmed protected rest weekdays');
 select is((select count(*) from public.work_trips), 1::bigint, 'owner reads confirmed trip');
 select throws_ok(
   $$update public.training_availability set pool_weekdays = array[0]::smallint[]$$,
   '23514', null, 'only ISO weekday numbers are accepted'
+);
+select throws_ok(
+  $$update public.training_availability set hard_workout_spacing_days = 7$$,
+  '23514', null, 'hard workout spacing is bounded to six days'
 );
 select throws_ok(
   $$insert into public.work_trips(user_id, starts_on, ends_on) values ('40000000-0000-4000-8000-000000000001','2030-02-03','2030-02-01')$$,

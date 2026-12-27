@@ -175,10 +175,17 @@ export function simulateWeek(input: WeekSimulationInput): WeekSimulationResult {
       "Confirm a future week, the active phase, and the planning timezone.",
     );
   }
-  const spacing = input.recoveryHardDaySpacing;
-  if (spacing !== null && (!Number.isSafeInteger(spacing) || spacing < 0)) {
+  // Callers may pass a current explicit value; otherwise use the saved
+  // availability preference, which remains null when the athlete is unsure.
+  const spacing =
+    input.recoveryHardDaySpacing ??
+    input.availability.hard_workout_spacing_days;
+  if (
+    spacing !== null &&
+    (!Number.isSafeInteger(spacing) || spacing < 0 || spacing > 6)
+  ) {
     return defer(
-      "Recovery spacing must be a nonnegative whole number of days.",
+      "Recovery spacing must be a whole number from 0 to 6 full days.",
     );
   }
   const wallClock = new Intl.DateTimeFormat("en-GB", {
@@ -192,6 +199,12 @@ export function simulateWeek(input: WeekSimulationInput): WeekSimulationResult {
     second: "2-digit",
   });
   const weekEnd = shiftDate(input.weekStart, 6);
+  const protectedDays = input.availability.protected_rest_weekdays;
+  const isProtectedRestDay = (date: string) => {
+    if (!protectedDays?.length) return false;
+    const weekday = new Date(`${date}T00:00:00Z`).getUTCDay() || 7;
+    return protectedDays.includes(weekday);
+  };
   const isReviewDate = (date: string) =>
     localDateSchema.safeParse(date).success &&
     date >= input.weekStart &&
@@ -204,6 +217,7 @@ export function simulateWeek(input: WeekSimulationInput): WeekSimulationResult {
     const day = Date.parse(date);
     return (
       spacing !== null &&
+      spacing > 0 &&
       hardDates.some(
         (other) => Math.abs(day - Date.parse(other)) / 86400000 <= spacing,
       )
@@ -306,6 +320,13 @@ export function simulateWeek(input: WeekSimulationInput): WeekSimulationResult {
         "Should this workout stay fixed or be reviewed?",
       );
     }
+    if (isProtectedRestDay(slot.date)) {
+      defer(
+        "A fixed workout is on a protected rest weekday.",
+        workout.id,
+        "Should this rest day stay protected or should the workout be reviewed?",
+      );
+    }
     if (
       result.placements.some(
         (other) =>
@@ -359,6 +380,7 @@ export function simulateWeek(input: WeekSimulationInput): WeekSimulationResult {
     const legal = candidates.find(
       (slot) =>
         !occupiedDays.has(slot.date) &&
+        !isProtectedRestDay(slot.date) &&
         checkAccess(slot, workout, input) === "available" &&
         (!workout.hard || !withinHardSpacing(slot.date)),
     );
@@ -368,15 +390,22 @@ export function simulateWeek(input: WeekSimulationInput): WeekSimulationResult {
         candidates.every(
           (slot) => checkAccess(slot, workout, input) !== "available",
         );
+      const protectedRestOnly =
+        candidates.length > 0 &&
+        candidates.every((slot) => isProtectedRestDay(slot.date));
       const access = workout.sport === "swim" ? "pool" : "bike";
       defer(
-        accessMissing
-          ? `No confirmed ${access} access in the eligible slots.`
-          : "The priority pass found no placement in the confirmed slots.",
+        protectedRestOnly
+          ? "All confirmed slots fall on protected rest weekdays."
+          : accessMissing
+            ? `No confirmed ${access} access in the eligible slots.`
+            : "The priority pass found no placement in the confirmed slots.",
         workout.id,
-        accessMissing
-          ? `Which eligible slot has ${access} access?`
-          : "Can you confirm another slot or defer this workout?",
+        protectedRestOnly
+          ? "Can you confirm another slot or change the protected rest weekdays?"
+          : accessMissing
+            ? `Which eligible slot has ${access} access?`
+            : "Can you confirm another slot or defer this workout?",
       );
       continue;
     }

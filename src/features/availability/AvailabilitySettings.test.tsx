@@ -4,6 +4,7 @@ import { AvailabilitySettings } from "./AvailabilitySettings";
 
 const mockLoad = jest.fn();
 const mockSave = jest.fn();
+const mockSaveAvailability = jest.fn();
 const mockFind = jest.fn();
 const mockDelete = jest.fn();
 jest.mock("../account/AccountProvider", () => ({
@@ -11,6 +12,7 @@ jest.mock("../account/AccountProvider", () => ({
 }));
 jest.mock("./repository", () => ({
   loadAvailability: () => mockLoad(),
+  saveAvailability: (...args: unknown[]) => mockSaveAvailability(...args),
   saveWorkTrip: (...args: unknown[]) => mockSave(...args),
   findSavedWorkTrip: (...args: unknown[]) => mockFind(...args),
   deleteWorkTrip: (...args: unknown[]) => mockDelete(...args),
@@ -24,10 +26,47 @@ beforeEach(() => {
       work_trip_pool_access: false,
       work_trip_bike_access: false,
       share_with_coach: false,
+      hard_workout_spacing_days: null,
+      protected_rest_weekdays: null,
     },
     trips: [],
     hasMoreTrips: false,
     timeZone: "UTC",
+  });
+});
+
+it("saves confirmed recurring spacing and rest weekdays with availability", async () => {
+  await render(
+    <AvailabilitySettings
+      tripMessage={null}
+      clearTripMessage={() => undefined}
+    />,
+  );
+  await fireEvent.press(
+    await screen.findByRole("button", { name: "Manage availability" }),
+  );
+  await fireEvent.changeText(
+    screen.getByLabelText(
+      "Full days between hard workouts (0–6, blank unknown)",
+    ),
+    "0",
+  );
+  await fireEvent.press(
+    screen.getByRole("button", { name: "Protected rest: Sunday" }),
+  );
+  expect(
+    screen.getByRole("button", { name: "Protected rest days unknown" }),
+  ).not.toBeSelected();
+  await fireEvent.press(
+    screen.getByRole("button", { name: "Save availability defaults" }),
+  );
+  expect(mockSaveAvailability).toHaveBeenCalledWith("athlete", {
+    pool_weekdays: [1, 6],
+    work_trip_pool_access: false,
+    work_trip_bike_access: false,
+    share_with_coach: false,
+    hard_workout_spacing_days: 0,
+    protected_rest_weekdays: [7],
   });
 });
 
