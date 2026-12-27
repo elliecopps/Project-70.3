@@ -11,12 +11,14 @@ import {
   workTripSchema,
 } from "./model";
 
+const availabilityRevisionSchema = z.iso.datetime({ offset: true });
+
 export async function loadAvailability() {
   const [settings, trips, profile] = await Promise.all([
     backend()
       .from("training_availability")
       .select(
-        "pool_weekdays,work_trip_pool_access,work_trip_bike_access,share_with_coach,hard_workout_spacing_days,protected_rest_weekdays",
+        "pool_weekdays,work_trip_pool_access,work_trip_bike_access,share_with_coach,hard_workout_spacing_days,protected_rest_weekdays,updated_at",
       )
       .maybeSingle(),
     backend()
@@ -33,20 +35,34 @@ export async function loadAvailability() {
     settings: settings.data
       ? availabilitySchema.parse(settings.data)
       : emptyAvailability,
+    settingsRevision: settings.data
+      ? availabilityRevisionSchema.parse(settings.data.updated_at)
+      : null,
     trips: savedTrips.slice(0, savedTripListLimit),
     hasMoreTrips: savedTrips.length > savedTripListLimit,
     timeZone: timeZoneSchema.parse(profile.data.time_zone),
   };
 }
 
-export async function saveAvailability(userId: string, input: Availability) {
-  const { error } = await backend()
-    .from("training_availability")
-    .upsert({
-      user_id: z.uuid().parse(userId),
-      ...availabilitySchema.parse(input),
-    });
+export async function saveAvailability(
+  userId: string,
+  input: Availability,
+  expectedRevision: string | null,
+) {
+  const owner = z.uuid().parse(userId);
+  const settings = availabilitySchema.parse(input);
+  const table = backend().from("training_availability");
+  const write =
+    expectedRevision === null
+      ? table.insert({ user_id: owner, ...settings })
+      : table
+          .update(settings)
+          .eq("user_id", owner)
+          .eq("updated_at", availabilityRevisionSchema.parse(expectedRevision));
+  const { data, error } = await write.select("updated_at").maybeSingle();
+  if (expectedRevision === null && error?.code === "23505") return null;
   if (error) throw new Error("Could not save your recurring availability.");
+  return data ? availabilityRevisionSchema.parse(data.updated_at) : null;
 }
 
 export async function saveWorkTrip(userId: string, input: WorkTripInput) {

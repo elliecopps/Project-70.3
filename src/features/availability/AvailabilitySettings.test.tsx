@@ -18,9 +18,14 @@ jest.mock("./repository", () => ({
   deleteWorkTrip: (...args: unknown[]) => mockDelete(...args),
 }));
 
+const previousRevision = "2027-03-01T12:00:00Z";
+const latestRevision = "2027-03-01T13:00:00Z";
+
 beforeEach(() => {
   jest.resetAllMocks();
+  mockSaveAvailability.mockResolvedValue(latestRevision);
   mockLoad.mockResolvedValue({
+    settingsRevision: previousRevision,
     settings: {
       pool_weekdays: [1, 6],
       work_trip_pool_access: false,
@@ -60,14 +65,58 @@ it("saves confirmed recurring spacing and rest weekdays with availability", asyn
   await fireEvent.press(
     screen.getByRole("button", { name: "Save availability defaults" }),
   );
-  expect(mockSaveAvailability).toHaveBeenCalledWith("athlete", {
-    pool_weekdays: [1, 6],
-    work_trip_pool_access: false,
-    work_trip_bike_access: false,
-    share_with_coach: false,
-    hard_workout_spacing_days: 0,
-    protected_rest_weekdays: [7],
-  });
+  expect(mockSaveAvailability).toHaveBeenCalledWith(
+    "athlete",
+    {
+      pool_weekdays: [1, 6],
+      work_trip_pool_access: false,
+      work_trip_bike_access: false,
+      share_with_coach: false,
+      hard_workout_spacing_days: 0,
+      protected_rest_weekdays: [7],
+    },
+    previousRevision,
+  );
+});
+
+it("requires reloading stale settings before saving again", async () => {
+  const latest = await mockLoad();
+  mockLoad
+    .mockResolvedValueOnce({
+      ...latest,
+      settings: { ...latest.settings, share_with_coach: true },
+    })
+    .mockResolvedValueOnce({ ...latest, settingsRevision: latestRevision });
+  mockSaveAvailability.mockResolvedValueOnce(null);
+
+  await render(
+    <AvailabilitySettings tripMessage={null} clearTripMessage={jest.fn()} />,
+  );
+  await fireEvent.press(
+    await screen.findByRole("button", { name: "Manage availability" }),
+  );
+  expect(screen.getByText(/Currently saved: sharing on/)).toBeTruthy();
+  await fireEvent.press(
+    screen.getByRole("button", { name: "Protected rest: Sunday" }),
+  );
+  await fireEvent.press(
+    screen.getByRole("button", { name: "Save availability defaults" }),
+  );
+  expect(
+    screen.getByRole("button", { name: "Save availability defaults" }),
+  ).toBeDisabled();
+  await fireEvent.press(
+    screen.getByRole("button", { name: "Reload availability defaults" }),
+  );
+  expect(await screen.findByText(/Currently saved: sharing off/)).toBeTruthy();
+  await fireEvent.press(
+    screen.getByRole("button", { name: "Save availability defaults" }),
+  );
+  expect(mockSaveAvailability).toHaveBeenLastCalledWith(
+    "athlete",
+    expect.objectContaining({ share_with_coach: false }),
+    latestRevision,
+  );
 });
 
 it("reconciles a saved work trip after an uncertain response", async () => {
