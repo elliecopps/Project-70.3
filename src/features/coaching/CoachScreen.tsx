@@ -69,7 +69,8 @@ export function CoachScreen({
   );
   const [selected, setSelected] = useState<CoachingConversation | null>(null);
   const [messages, setMessages] = useState<CoachingMessage[]>([]);
-  const [draft, setDraft] = useState("");
+  const [drafts, setDrafts] = useState<Partial<Record<string, string>>>({});
+  const draft = selected ? (drafts[selected.id] ?? "") : "";
   const [attempt, setAttempt] = useState(0);
   const [tripSuggestion, setTripSuggestion] = useState<CoachingMessage | null>(
     null,
@@ -132,6 +133,7 @@ export function CoachScreen({
       setSelected(null);
       setMessages([]);
       setTripSuggestion(null);
+      setDrafts({});
     } catch (cause) {
       setError(
         cause instanceof Error ? cause.message : "Could not turn off coaching.",
@@ -155,7 +157,6 @@ export function CoachScreen({
       setConversations((current) => [conversation, ...current]);
       setSelected(conversation);
       setMessages([]);
-      setDraft("");
     } catch (cause) {
       setError(
         cause instanceof Error ? cause.message : "Could not start coaching.",
@@ -195,7 +196,11 @@ export function CoachScreen({
     try {
       const userMessage = await saveUserMessage(selected, content);
       setMessages((current) => [...current, userMessage]);
-      setDraft("");
+      setDrafts((current) => {
+        const next = { ...current };
+        delete next[selected.id];
+        return next;
+      });
       if (availabilityEnabled && mentionsWorkTrip(content))
         setTripSuggestion(userMessage);
       const reply = await requestCoachReply(selected.id, userMessage.id);
@@ -429,7 +434,10 @@ export function CoachScreen({
               <Field
                 label="Message"
                 value={draft}
-                onChangeText={setDraft}
+                onChangeText={(value) =>
+                  setDrafts((current) => ({ ...current, [selected.id]: value }))
+                }
+                editable={!saving}
                 multiline
                 maxLength={4000}
                 textAlignVertical="top"
