@@ -216,3 +216,46 @@ it("turns off coaching and hides the conversation controls", async () => {
   expect(await screen.findByText(/sent to OpenAI/)).toBeTruthy();
   expect(screen.queryByLabelText("Message")).toBeNull();
 });
+
+it("keeps unsent text in its originating conversation", async () => {
+  mockLoadConsent.mockResolvedValue({});
+  mockLoadConversations.mockResolvedValue([
+    conversation,
+    {
+      ...conversation,
+      id: "40000000-0000-4000-8000-000000000009",
+      title: "Nutrition & Fueling",
+      topic: "nutrition",
+    },
+  ]);
+  mockLoadMessages.mockResolvedValue([]);
+
+  await render(<CoachScreen />);
+  await fireEvent.press(
+    await screen.findByRole("button", { name: /Weekly Planning & Review ·/ }),
+  );
+  await fireEvent.changeText(
+    screen.getByLabelText("Message"),
+    "My travel dates",
+  );
+  await fireEvent.press(
+    screen.getByRole("button", { name: "Back to coach topics" }),
+  );
+  await fireEvent.press(
+    screen.getByRole("button", { name: /Nutrition & Fueling ·/ }),
+  );
+  expect(screen.getByLabelText("Message")).toHaveProp("value", "");
+  expect(screen.getByRole("button", { name: "Send message" })).toBeDisabled();
+  await fireEvent.changeText(screen.getByLabelText("Message"), "My race meal");
+  await fireEvent.press(
+    screen.getByRole("button", { name: "Back to coach topics" }),
+  );
+  await fireEvent.press(
+    screen.getByRole("button", { name: /Weekly Planning & Review ·/ }),
+  );
+  expect(screen.getByLabelText("Message")).toHaveProp(
+    "value",
+    "My travel dates",
+  );
+  expect(mockSaveMessage).not.toHaveBeenCalled();
+});
