@@ -65,6 +65,8 @@ export function AvailabilitySettings({
   const [settings, setSettings] = useState<Availability>(emptyAvailability);
   const [savedDefaults, setSavedDefaults] =
     useState<Availability>(emptyAvailability);
+  const [settingsRevision, setSettingsRevision] = useState<string | null>(null);
+  const [settingsConflict, setSettingsConflict] = useState(false);
   const [hasMoreTrips, setHasMoreTrips] = useState(false);
   const [trips, setTrips] = useState<WorkTrip[]>([]);
   const [editedDraft, setDraft] = useState<WorkTripInput | null>(null);
@@ -86,6 +88,9 @@ export function AvailabilitySettings({
         if (!current) return;
         setSettings(result.settings);
         setSavedDefaults(result.settings);
+        setSettingsRevision(result.settingsRevision);
+        setSettingsConflict(false);
+        setError("");
         setSpacingText(
           result.settings.hard_workout_spacing_days?.toString() ?? "",
         );
@@ -138,7 +143,7 @@ export function AvailabilitySettings({
   }
 
   async function saveSettings() {
-    if (!session) return;
+    if (!session || settingsConflict) return;
     const spacingValue = spacingText.trim() === "" ? null : Number(spacingText);
     if (
       spacingValue !== null &&
@@ -157,7 +162,19 @@ export function AvailabilitySettings({
     setError("");
     setSaved(false);
     try {
-      await saveAvailability(session.user.id, nextSettings);
+      const revision = await saveAvailability(
+        session.user.id,
+        nextSettings,
+        settingsRevision,
+      );
+      if (revision === null) {
+        setSettingsConflict(true);
+        setError(
+          "Your saved availability changed in another session. Reload to review the latest settings before re-entering your edits.",
+        );
+        return;
+      }
+      setSettingsRevision(revision);
       setSettings(nextSettings);
       setSavedDefaults(nextSettings);
       setSaved(true);
@@ -462,8 +479,14 @@ export function AvailabilitySettings({
               <Action
                 title="Save availability defaults"
                 onPress={() => void saveSettings()}
-                disabled={busy}
+                disabled={busy || settingsConflict}
               />
+              {settingsConflict && (
+                <Action
+                  title="Reload availability defaults"
+                  onPress={() => setAttempt((value) => value + 1)}
+                />
+              )}
               {saved && <Body>Availability defaults saved.</Body>}
               <Action
                 title="Add work trip"

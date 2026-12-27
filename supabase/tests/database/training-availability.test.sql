@@ -1,5 +1,5 @@
 begin;
-select plan(11);
+select plan(14);
 
 insert into auth.users (id, email) values
   ('40000000-0000-4000-8000-000000000001', 'availability-a@example.test'),
@@ -29,6 +29,19 @@ select throws_ok(
   $$insert into public.work_trips(user_id, starts_on, ends_on) values ('40000000-0000-4000-8000-000000000001','2030-02-03','2030-02-01')$$,
   '23514', null, 'trip ends on or after its start'
 );
+select throws_ok(
+  $$insert into public.training_availability (user_id, share_with_coach) values ('40000000-0000-4000-8000-000000000001', true)$$,
+  '23505', null, 'a stale first save cannot replace existing privacy settings'
+);
+with stale_write as (
+  update public.training_availability
+  set hard_workout_spacing_days = 2, share_with_coach = true
+  where user_id = '40000000-0000-4000-8000-000000000001'
+    and updated_at = now() - interval '1 second'
+  returning updated_at
+)
+select is((select count(*) from stale_write), 0::bigint, 'a stale settings revision matches no writable row');
+select is((select share_with_coach from public.training_availability), false, 'stale saves leave coach sharing off');
 select set_config('request.jwt.claim.sub', '40000000-0000-4000-8000-000000000002', true);
 select is((select count(*) from public.training_availability), 0::bigint, 'other athlete cannot read defaults');
 select is((select count(*) from public.work_trips), 0::bigint, 'other athlete cannot read trips');
