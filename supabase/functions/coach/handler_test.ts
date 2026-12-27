@@ -258,3 +258,28 @@ Deno.test(
       throw new Error("User B token mismatch.");
   },
 );
+
+Deno.test(
+  "checks consent again before submitting a prepared provider request",
+  async () => {
+    let consent = true;
+    let generated = false;
+    const { deps, saved } = dependencies({
+      hasConsent: async () => consent,
+      getContext: async () => {
+        consent = false;
+        return { data: { goal: "Fictional race" }, sources: [] };
+      },
+      generateReply: async () => {
+        generated = true;
+        throw new Error("Unexpected provider request.");
+      },
+    });
+    const response = await createCoachHandler(deps)(request());
+    if (response.status !== 403 || generated || saved.length !== 0) {
+      throw new Error(
+        "Revocation during retrieval must prevent provider dispatch.",
+      );
+    }
+  },
+);

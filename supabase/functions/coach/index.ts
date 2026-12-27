@@ -1,4 +1,5 @@
 import { readSharedAvailability } from "./availabilityContext.ts";
+import { projectProviderContext } from "./providerContext.ts";
 import {
   CoachingTopic,
   isUuid,
@@ -449,7 +450,13 @@ function createDependencies(): CoachDependencies {
             authorization,
           ),
         ]);
-      const profile = object(profiles[0]);
+      const shared = projectProviderContext(
+        profiles[0],
+        goals[0],
+        preferences[0],
+        plans,
+      );
+      const { profile, goal, athleteContext, activePlans } = shared;
       const timeZone = safeString(profile?.time_zone, 100) || "UTC";
       const today = todayInTimeZone(timeZone);
       const [upcomingSessions, pastSessions] = await Promise.all([
@@ -505,9 +512,9 @@ function createDependencies(): CoachDependencies {
         );
         return {
           data: {
-            profile: profiles[0] ?? null,
-            goal: goals[0] ?? null,
-            athleteContext: preferences[0] ?? null,
+            profile,
+            goal,
+            athleteContext,
             swimSessions,
             swimActivities,
           },
@@ -523,8 +530,8 @@ function createDependencies(): CoachDependencies {
       if (topic === "workout_log") {
         return {
           data: {
-            profile: profiles[0] ?? null,
-            athleteContext: preferences[0] ?? null,
+            profile,
+            athleteContext,
             recentActivities: activities,
           },
           sources: [...profileSources, ...athleteSources, ...activitySources],
@@ -537,9 +544,9 @@ function createDependencies(): CoachDependencies {
         const upcoming = safeSessions(plannedUpcomingRows);
         return {
           data: {
-            profile: profiles[0] ?? null,
-            goal: goals[0] ?? null,
-            athleteContext: preferences[0] ?? null,
+            profile,
+            goal,
+            athleteContext,
             upcomingSessions: upcoming,
           },
           sources: [
@@ -559,10 +566,10 @@ function createDependencies(): CoachDependencies {
       );
       return {
         data: {
-          profile: profiles[0] ?? null,
-          goal: goals[0] ?? null,
-          athleteContext: preferences[0] ?? null,
-          activePlans: plans,
+          profile,
+          goal,
+          athleteContext,
+          activePlans,
           recentAndUpcomingSessions: sessions,
           recentActivities: activities,
           ...(availability ? { trainingAvailability: availability.data } : {}),
