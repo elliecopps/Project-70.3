@@ -3,7 +3,8 @@ import { Card, Body } from "../../components/ui/Screen";
 import { Action, Field, Notice } from "../../components/ui/Form";
 import { SessionRow } from "./schema";
 import { usePlanner } from "./PlannerProvider";
-import { editWorkout, undoMove } from "./repository";
+import { editWorkout, prepareUndo, undoMove } from "./repository";
+import type { UndoTarget } from "./repository";
 import { ActivityForm } from "./ActivityForm";
 import { friendlyError } from "../account/model";
 export function SessionControls({
@@ -23,6 +24,7 @@ export function SessionControls({
   const [logging, setLogging] = useState(false);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  const [undoTarget, setUndoTarget] = useState<UndoTarget | null>(null);
   async function save(skip = false) {
     setBusy(true);
     setMessage("");
@@ -46,20 +48,48 @@ export function SessionControls({
       setBusy(false);
     }
   }
-  async function undo() {
+  async function reviewUndo() {
     setBusy(true);
     setMessage("");
     try {
-      const updated = await undoMove(session.id);
+      const prepared = await prepareUndo(session);
+      if (!prepared) {
+        setMessage("There is no new manual schedule move to undo.");
+        return;
+      }
+      setUndoTarget(prepared);
+    } catch (error) {
+      setMessage(friendlyError(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function undo() {
+    if (!undoTarget) return;
+    setBusy(true);
+    setMessage("");
+    try {
+      const updated = await undoMove(session.id, undoTarget);
       setSession(updated);
       onSessionChange?.(updated);
+      setUndoTarget(null);
       setMessage(
         "Previous schedule restored. The change is recorded in history.",
       );
-    } catch {
-      setMessage(
-        "Could not undo. There may be no previous move, or you may be disconnected. Refresh and retry.",
-      );
+    } catch (error) {
+      if (
+        typeof error === "object" &&
+        error !== null &&
+        "code" in error &&
+        error.code === "40001"
+      ) {
+        setUndoTarget(null);
+        setMessage(
+          "Schedule changed since this review. Review the latest manual move before undoing it.",
+        );
+      } else {
+        setMessage(friendlyError(error));
+      }
     } finally {
       setBusy(false);
     }
@@ -97,11 +127,33 @@ export function SessionControls({
         onPress={() => void save(true)}
         disabled={busy || disabled}
       />
-      <Action
-        title="Undo last schedule move"
-        onPress={() => void undo()}
-        disabled={busy || disabled}
-      />
+      {undoTarget ? (
+        <>
+          <Body>
+            Confirm schedule change: {undoTarget.currentDate} at{" "}
+            {undoTarget.currentTime ?? "no set time"} (
+            {undoTarget.currentTimeZone}) to {undoTarget.previousDate} at{" "}
+            {undoTarget.previousTime ?? "no set time"} (
+            {undoTarget.previousTimeZone}).
+          </Body>
+          <Action
+            title="Confirm undo schedule move"
+            onPress={() => void undo()}
+            disabled={busy || disabled}
+          />
+          <Action
+            title="Cancel undo"
+            onPress={() => setUndoTarget(null)}
+            disabled={busy}
+          />
+        </>
+      ) : (
+        <Action
+          title="Review last manual schedule move"
+          onPress={() => void reviewUndo()}
+          disabled={busy || disabled}
+        />
+      )}
       {activities.some((a) => a.planned_session_id === session.id) ? (
         <Body>Actual activity recorded.</Body>
       ) : (
