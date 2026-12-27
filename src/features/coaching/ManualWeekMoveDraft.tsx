@@ -11,15 +11,19 @@ import {
   todayInZone,
 } from "../planner/schema";
 import {
-  draftManualMoveProposal,
+  draftManualWeekProposal,
   loadWeeklyReviewContext,
   ReviewCandidate,
 } from "./planProposals";
 
 type ReviewContext = Awaited<ReturnType<typeof loadWeeklyReviewContext>>;
-
+type Move = {
+  sessionId: string;
+  scheduledDate: string;
+  scheduledTime: string | null;
+  candidate: ReviewCandidate;
+};
 function createManualRequestId() {
-  // The key deduplicates retries. The server authorizes by signed-in athlete.
   const first = Math.random().toString(36).slice(2).padEnd(10, "0");
   const second = Math.random().toString(36).slice(2).padEnd(10, "0");
   return `${Date.now().toString(36)}-${first}-${second}`;
@@ -42,9 +46,11 @@ export function ManualWeekMoveDraft({
     error: trainingError,
   } = usePlanner();
   const [context, setContext] = useState<ReviewContext>();
+  const [moves, setMoves] = useState<Move[]>([]);
   const [selectedId, setSelectedId] = useState("");
   const [date, setDate] = useState("");
   const [time, setTime] = useState("");
+  const [editing, setEditing] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -82,17 +88,26 @@ export function ManualWeekMoveDraft({
     );
   }, [activities, context, trainingError, trainingLoading]);
   const selected = candidates.find(({ id }) => id === selectedId);
+  const first = moves[0]?.candidate;
+  const eligible = (item: ReviewCandidate) =>
+    !first ||
+    (item.plan.id === first.plan.id &&
+      mondayOf(item.scheduled_date) === mondayOf(first.scheduled_date));
 
   function choose(candidate: ReviewCandidate) {
+    const existing = moves.find((move) => move.sessionId === candidate.id);
     setSelectedId(candidate.id);
-    setDate(candidate.scheduled_date);
-    setTime(candidate.scheduled_time?.slice(0, 5) ?? "");
+    setDate(existing?.scheduledDate ?? candidate.scheduled_date);
+    setTime(
+      existing
+        ? (existing.scheduledTime?.slice(0, 5) ?? "")
+        : (candidate.scheduled_time?.slice(0, 5) ?? ""),
+    );
+    setEditing(true);
     setError("");
   }
-
-  async function draft() {
-    if (!session || !context || !selected || hasPendingProposal) return;
-    setError("");
+  function stageMove() {
+    if (!selected) return;
     const parsedDate = localDateSchema.safeParse(date);
     const enteredTime = time === "" ? null : localTimeSchema.safeParse(time);
     if (!parsedDate.success || (enteredTime !== null && !enteredTime.success)) {
@@ -110,42 +125,72 @@ export function ManualWeekMoveDraft({
       setError("Choose a future date in the selected workout's week.");
       return;
     }
-    const enteredMinutes = enteredTime === null ? null : enteredTime.data;
+    const chosenTime =
+      enteredTime === null
+        ? null
+        : enteredTime.data === selected.scheduled_time?.slice(0, 5)
+          ? selected.scheduled_time
+          : enteredTime.data;
     if (
       parsedDate.data === selected.scheduled_date &&
-      enteredMinutes === (selected.scheduled_time?.slice(0, 5) ?? null)
+      chosenTime === selected.scheduled_time
     ) {
-      setError("Choose a different date or time before saving this move.");
+      setError("Choose a different date or time before adding this move.");
       return;
     }
+    setMoves((current) => [
+      ...current.filter((move) => move.sessionId !== selected.id),
+      {
+        sessionId: selected.id,
+        scheduledDate: parsedDate.data,
+        scheduledTime: chosenTime,
+        candidate: selected,
+      },
+    ]);
+    setSelectedId("");
+    setEditing(false);
+    setError("");
+  }
+  async function draft() {
+    if (
+      !session ||
+      !context ||
+      !first ||
+      hasPendingProposal ||
+      moves.length === 0
+    )
+      return;
+    setError("");
     setBusy(true);
     try {
-      const chosenTime =
-        enteredTime === null
-          ? null
-          : enteredTime.data === selected.scheduled_time?.slice(0, 5)
-            ? selected.scheduled_time
-            : enteredTime.data;
+      const normalizedMoves = [...moves]
+        .sort((a, b) => a.sessionId.localeCompare(b.sessionId))
+        .map(({ sessionId, scheduledDate, scheduledTime, candidate }) => ({
+          sessionId,
+          expectedUpdatedAt: candidate.updated_at,
+          scheduledDate,
+          scheduledTime,
+        }));
       const details = JSON.stringify([
-        selected.id,
-        selected.updated_at,
-        selected.plan.version,
-        parsedDate.data,
-        chosenTime,
+        first.plan.id,
+        first.plan.version,
+        normalizedMoves,
       ]);
-      if (request.current?.details !== details) {
+      if (request.current?.details !== details)
         request.current = { details, id: createManualRequestId() };
-      }
-      await draftManualMoveProposal(
-        selected,
-        parsedDate.data,
-        chosenTime,
+      await draftManualWeekProposal(
+        moves.map((move) => move.candidate),
+        moves.map((move) => ({
+          sessionId: move.sessionId,
+          scheduledDate: move.scheduledDate,
+          scheduledTime: move.scheduledTime,
+        })),
         request.current.id,
       );
       request.current = null;
+      setMoves([]);
       setSelectedId("");
-      setDate("");
-      setTime("");
+      setEditing(false);
       onDraft();
     } catch (cause) {
       if (
@@ -170,7 +215,7 @@ export function ManualWeekMoveDraft({
         setError(
           pendingFound
             ? "A pending proposal was found and is shown above. Review it before continuing."
-            : "No pending proposal was found. Your entered move is still here; retry saving if you still want it.",
+            : "No pending proposal was found. Your staged moves are still here; retry saving if you still want them.",
         );
       } catch {
         setError(
@@ -181,18 +226,17 @@ export function ManualWeekMoveDraft({
       setBusy(false);
     }
   }
+  const moveCandidate = (move: Move) => move.candidate;
 
   return (
-    <Card title="Plan a move you choose">
+    <Card title="Plan moves you choose">
       <Body>
-        Select a workout scheduled within the next seven days. Enter its new
-        local date and time in the same plan week. This preview is based on the
-        displayed plan. After saving, review the server-captured before and
-        after values; your calendar changes only after you approve it.
+        Select future workouts from one plan week, stage each move, then review
+        the full proposal. Your calendar changes only after you approve it.
       </Body>
       <Body>
         This manual move does not check access, recovery spacing, or calendar
-        conflicts. Date and time use the session timezone; daylight-saving time
+        conflicts. Date and time use each session timezone; daylight-saving time
         transitions are not checked yet.
       </Body>
       {loading ? <Body>Loading upcoming plan sessions…</Body> : null}
@@ -214,13 +258,27 @@ export function ManualWeekMoveDraft({
           title={`${candidate.title} · ${candidate.sport} · ${candidate.scheduled_date} · ${candidate.scheduled_time?.slice(0, 5) ?? "No set time"} · ${candidate.plan.name}`}
           selected={selectedId === candidate.id}
           onPress={() => choose(candidate)}
-          disabled={busy || hasPendingProposal}
+          disabled={
+            busy ||
+            hasPendingProposal ||
+            !eligible(candidate) ||
+            (moves.length >= 14 &&
+              !moves.some((move) => move.sessionId === candidate.id)) ||
+            (moves.some((move) => move.sessionId === candidate.id) &&
+              selectedId !== candidate.id)
+          }
         />
       ))}
-      {selected ? (
+      {moves.length >= 14 ? (
+        <Body>
+          A proposal can include up to 14 moves. Remove a move before adding
+          another.
+        </Body>
+      ) : null}
+      {editing && selected ? (
         <>
           <Body>
-            Before: {selected.scheduled_date} ·{" "}
+            Editing: {selected.title} · Before: {selected.scheduled_date} ·{" "}
             {selected.scheduled_time ?? "No set time"} · {selected.time_zone}
           </Body>
           <Field
@@ -236,18 +294,109 @@ export function ManualWeekMoveDraft({
             editable={!busy && !hasPendingProposal}
           />
           <Body>
-            After: {date || "Enter a date"} ·{" "}
-            {time
-              ? time === selected.scheduled_time?.slice(0, 5)
-                ? selected.scheduled_time
-                : time
-              : "No set time"}{" "}
-            · {selected.time_zone}
+            After: {date || "Enter a date"} · {time || "No set time"} ·{" "}
+            {selected.time_zone}
           </Body>
+          <Action
+            title="Add move to proposal"
+            onPress={stageMove}
+            disabled={busy || hasPendingProposal}
+          />
+          <Action
+            title="Cancel edit"
+            onPress={() => {
+              setEditing(false);
+              setSelectedId("");
+            }}
+            disabled={busy}
+          />
+        </>
+      ) : null}
+      {editing && !selected ? (
+        <>
+          <Body>
+            This workout is no longer available to edit. Cancel or reload
+            upcoming sessions.
+          </Body>
+          <Action
+            title="Cancel edit"
+            onPress={() => {
+              setEditing(false);
+              setSelectedId("");
+            }}
+            disabled={busy}
+          />
+        </>
+      ) : null}
+      {moves.length ? (
+        <>
+          <Body>
+            Proposal preview · {moves.length}{" "}
+            {moves.length === 1 ? "move" : "moves"}
+          </Body>
+          {moves.map((move) => {
+            const candidate = moveCandidate(move);
+            return (
+              <Card key={move.sessionId} title={candidate.title}>
+                <Body>
+                  Before: {candidate.scheduled_date} ·{" "}
+                  {candidate.scheduled_time ?? "No set time"} ·{" "}
+                  {candidate.time_zone}
+                </Body>
+                <Body>
+                  After: {move.scheduledDate} ·{" "}
+                  {move.scheduledTime ?? "No set time"} · {candidate.time_zone}
+                </Body>
+                {!candidates.some((item) => item.id === move.sessionId) ? (
+                  <Body>
+                    This staged workout is no longer eligible. Remove it before
+                    saving.
+                  </Body>
+                ) : null}
+                <Action
+                  title="Edit move"
+                  onPress={() => choose(move.candidate)}
+                  disabled={
+                    busy ||
+                    hasPendingProposal ||
+                    !candidates.some((item) => item.id === move.sessionId)
+                  }
+                />
+                <Action
+                  title="Remove move"
+                  onPress={() => {
+                    setMoves((current) =>
+                      current.filter(
+                        (item) => item.sessionId !== move.sessionId,
+                      ),
+                    );
+                    if (selectedId === move.sessionId) {
+                      setSelectedId("");
+                      setEditing(false);
+                    }
+                    request.current = null;
+                  }}
+                  disabled={busy || hasPendingProposal}
+                />
+              </Card>
+            );
+          })}
           <Action
             title={busy ? "Saving proposal…" : "Save proposal for review"}
             onPress={() => void draft()}
-            disabled={busy || hasPendingProposal || unconfirmed || stale}
+            disabled={
+              busy ||
+              hasPendingProposal ||
+              unconfirmed ||
+              stale ||
+              editing ||
+              moves.some(
+                (move) =>
+                  !candidates.some(
+                    (candidate) => candidate.id === move.sessionId,
+                  ),
+              )
+            }
           />
         </>
       ) : null}
@@ -260,7 +409,9 @@ export function ManualWeekMoveDraft({
           title="Retry upcoming sessions"
           onPress={() => {
             if (stale) void reload();
+            setMoves([]);
             setSelectedId("");
+            setEditing(false);
             setContext(undefined);
             setStale(false);
             setError("");

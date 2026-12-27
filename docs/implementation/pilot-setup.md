@@ -40,6 +40,13 @@ Store the OpenAI key in Supabase only. Use a project spending alert alongside th
 5. Prepare a draft, then manually move that workout before approving. The approval should report a stale proposal and leave your manual change intact.
 6. Check the second account cannot see or approve the first account's proposals.
 
+## Review an athlete-selected set of moves
+
+1. In a test plan, create two future workouts in the same local week. In Coach, open the manual weekly move controls. Choose a different future date or time for each workout and put both in the same draft.
+2. Review each current and proposed date and time. Remove one move to confirm it drops out of the preview, then add it again. Save the proposal for review and confirm both Calendar entries still show their original times.
+3. Open the pending proposal. Review both server-captured changes and confirm approval. Check that both Calendar entries moved and the plan version advanced once.
+4. Repeat the setup and link an actual activity to one target from another signed-in session before approving. Approval should leave both workout dates unchanged. A second athlete cannot open or apply the first account’s proposal.
+
 ## Availability and travel smoke test
 
 1. In Coach, open **Training availability → Manage availability**. Select your usual pool days and set the default pool and bike access for work trips. Save and reload to verify the defaults persist.
