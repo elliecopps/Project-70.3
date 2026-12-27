@@ -1,6 +1,6 @@
 import { ActivityRecord } from "./ActivityRecord";
 import { SessionControls } from "./SessionControls";
-import { weeklyTotals } from "./activities";
+import { activitiesAsOf, activitiesInWeek, weeklyTotals } from "./activities";
 import { WeeklyComparison } from "./WeeklyComparison";
 import { ActivityForm } from "./ActivityForm";
 import { ActivityFileImport } from "./ActivityFileImport";
@@ -23,6 +23,7 @@ import {
 } from "./schema";
 import { LocalDate, LocalTime, PlannedSession } from "../training/model";
 import { friendlyError } from "../account/model";
+import { useProfileTimeZone } from "../account/ProfileTimeZoneContext";
 import { TodayBrief, TodayGoal, TodayItem } from "./TodayBrief";
 const zone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 function isStaleSchedule(error: unknown): boolean {
@@ -62,15 +63,17 @@ export function TrainingStatus() {
 }
 export function PersonalToday() {
   const router = useRouter();
+  const athleteZone = useProfileTimeZone();
   const { sessions, goal, activities, loading, error, reload } = usePlanner();
   const now = new Date();
   const today = todayInZone(zone(), now);
+  const actualsAsOf = activitiesAsOf(activities, now);
   const [editingGoal, setEditingGoal] = useState(false);
   const upcoming = [...sessions]
     .filter(
       (s) =>
         s.status === "planned" &&
-        !activities.some((a) => a.planned_session_id === s.id) &&
+        !actualsAsOf.some((a) => a.planned_session_id === s.id) &&
         s.scheduled_date >= today,
     )
     .sort((a, b) =>
@@ -133,17 +136,17 @@ export function PersonalToday() {
         detail: goal.distance_label,
       }
     : null;
-  const start = mondayOf(today);
+  const start = athleteZone ? mondayOf(todayInZone(athleteZone, now)) : null;
   const weekSessions = sessions.filter(
     (session) =>
+      start !== null &&
       session.status === "planned" &&
       session.scheduled_date >= start &&
       session.scheduled_date < shiftDate(start, 7),
   );
-  const weekActivities = activities.filter((activity) => {
-    const date = todayInZone(zone(), new Date(activity.started_at));
-    return date >= start && date < shiftDate(start, 7);
-  });
+  const weekActivities = start && athleteZone
+    ? activitiesInWeek(activities, start, athleteZone, now)
+    : [];
   return (
     <Screen demo={false}>
       {loading ? (

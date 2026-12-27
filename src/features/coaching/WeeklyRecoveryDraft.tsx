@@ -101,16 +101,13 @@ export function WeeklyRecoveryDraft({
   const today = todayInZone(timeZone, now);
   const thisWeek = mondayOf(today);
   const lastWeek = shiftDate(thisWeek, -7);
-  const recorded = activities.filter(
-    (activity) => new Date(activity.started_at) <= now,
-  );
   const analysis = buildWeeklyReview({
     weeks: [lastWeek, thisWeek].map((weekStart) => {
       const {
         sessions: weekSessions,
         activities: weekActivities,
         unlinkedActivities,
-      } = weeklyTrainingRecord(sessions, recorded, weekStart, timeZone);
+      } = weeklyTrainingRecord(sessions, activities, weekStart, timeZone, now);
       return {
         weekStart,
         asOfDate: today,

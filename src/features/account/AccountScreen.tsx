@@ -11,6 +11,7 @@ import {
 } from "./model";
 import { useAccount } from "./AccountProvider";
 import { TrainingDataExport } from "./TrainingDataExport";
+import { ProfileTimeZoneProvider } from "./ProfileTimeZoneContext";
 
 export function SignInScreen() {
   const [email, setEmail] = useState("");
@@ -144,7 +145,9 @@ export function ProfileScreen({ children }: { children: React.ReactNode }) {
     );
   return (
     <>
-      {children}
+      <ProfileTimeZoneProvider timeZone={profile.time_zone}>
+        {children}
+      </ProfileTimeZoneProvider>
       <Action title="Account settings" onPress={() => setAccountOpen(true)} />
       <Modal
         visible={accountOpen}

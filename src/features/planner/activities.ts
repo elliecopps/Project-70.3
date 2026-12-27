@@ -120,13 +120,20 @@ export async function unlinkActivityFromSession(
   if (error) throw error;
   return activitySchema.parse(data);
 }
+export function activitiesAsOf(activities: Activity[], asOf: Date = new Date()) {
+  return activities.filter(
+    (activity) => new Date(activity.started_at) <= asOf,
+  );
+}
+
 export function activitiesInWeek(
   activities: Activity[],
   week: string,
   zone: string,
+  asOf: Date = new Date(),
 ) {
   const end = shiftDate(week, 7);
-  return activities.filter((activity) => {
+  return activitiesAsOf(activities, asOf).filter((activity) => {
     const day = todayInZone(zone, new Date(activity.started_at));
     return day >= week && day < end;
   });
@@ -137,16 +144,17 @@ export function weeklyTrainingRecord(
   activities: Activity[],
   week: string,
   zone: string,
+  asOf: Date = new Date(),
 ) {
   const end = shiftDate(week, 7);
   const linked = new Map(
-    activities.flatMap((activity) =>
+    activitiesAsOf(activities, asOf).flatMap((activity) =>
       activity.planned_session_id
         ? [[activity.planned_session_id, activity] as const]
         : [],
     ),
   );
-  const weekActivities = activitiesInWeek(activities, week, zone);
+  const weekActivities = activitiesInWeek(activities, week, zone, asOf);
   return {
     sessions: sessions
       .filter(
@@ -197,9 +205,10 @@ export function weeklyTotals(
   activities: Activity[],
   week: string,
   zone: string,
+  asOf: Date = new Date(),
 ) {
   const end = shiftDate(week, 7);
-  const weekActivities = activitiesInWeek(activities, week, zone);
+  const weekActivities = activitiesInWeek(activities, week, zone, asOf);
   return sportSchema.options.map((sport) => {
     const planned = sessions.filter(
       (s) =>

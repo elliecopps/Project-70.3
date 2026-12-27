@@ -41,14 +41,16 @@ it("totals actual records separately, retaining unknown distances and timezone b
     notes: null,
     source: "manual" as const,
   };
+  const week = "2027-01-04";
+  const zone = "America/Chicago";
+  const asOf = new Date("2027-01-06T00:00:00Z");
   const swim = weeklyTotals(
     sessions,
     [activity],
-    "2027-01-04",
-    "America/Chicago",
+    week,
+    zone,
+    asOf,
   )[0];
-  const week = "2027-01-04";
-  const zone = "America/Chicago";
   const precedingSunday = {
     ...activity,
     id: "preceding-sunday",
@@ -56,13 +58,19 @@ it("totals actual records separately, retaining unknown distances and timezone b
     started_at: "2027-01-04T01:00:00Z",
   };
   const unlinked = { ...activity, planned_session_id: null };
-  expect(weeklyTrainingRecord(sessions, [activity], week, zone)).toEqual({
+  expect(weeklyTrainingRecord(sessions, [activity], week, zone, asOf)).toEqual({
     sessions: [{ session: sessions[0], activity }],
     activities: [activity],
     unlinkedActivities: [],
   });
   expect(
-    weeklyTrainingRecord(sessions, [precedingSunday, unlinked], week, zone),
+    weeklyTrainingRecord(
+      sessions,
+      [precedingSunday, unlinked],
+      week,
+      zone,
+      asOf,
+    ),
   ).toEqual({
     sessions: [{ session: sessions[0], activity: undefined }],
     activities: [unlinked],
@@ -78,6 +86,80 @@ it("totals actual records separately, retaining unknown distances and timezone b
   expect(
     activityInputSchema.safeParse({ ...activity, elapsed_seconds: 0 }).success,
   ).toBe(false);
+});
+
+it("excludes future recordings from weekly evidence and confirmed links as of the shared instant", () => {
+  const session: SessionRow = {
+    id: "40000000-0000-4000-8000-000000000004",
+    title: "Later swim",
+    sport: "swim",
+    scheduled_date: "2027-01-04",
+    scheduled_time: null,
+    time_zone: "UTC",
+    status: "planned",
+    workout_steps: [],
+  };
+  const futureActivity = {
+    id: "50000000-0000-4000-8000-000000000005",
+    planned_session_id: session.id,
+    sport: "swim" as const,
+    started_at: "2027-01-05T12:01:00Z",
+    time_zone: "UTC",
+    elapsed_seconds: 900,
+    distance_meters: 1000,
+    notes: null,
+    source: "manual" as const,
+  };
+  const asOf = new Date("2027-01-05T12:00:00Z");
+  expect(
+    weeklyTotals([session], [futureActivity], "2027-01-04", "UTC", asOf)[0],
+  ).toMatchObject({ completedCount: 0, actualSeconds: 0, actualMeters: 0 });
+  expect(
+    weeklyTrainingRecord(
+      [session],
+      [futureActivity],
+      "2027-01-04",
+      "UTC",
+      asOf,
+    ),
+  ).toEqual({
+    sessions: [{ session, activity: undefined }],
+    activities: [],
+    unlinkedActivities: [],
+  });
+});
+
+it("keeps a confirmed link on its planned session when its activity lands in the next week", () => {
+  const session: SessionRow = {
+    id: "40000000-0000-4000-8000-000000000004",
+    title: "Sunday ride",
+    sport: "bike",
+    scheduled_date: "2027-01-10",
+    scheduled_time: null,
+    time_zone: "America/Los_Angeles",
+    status: "planned",
+    workout_steps: [],
+  };
+  const mondayActivity = {
+    id: "50000000-0000-4000-8000-000000000005",
+    planned_session_id: session.id,
+    sport: "bike" as const,
+    started_at: "2027-01-11T08:00:00Z",
+    time_zone: "America/Los_Angeles",
+    elapsed_seconds: 900,
+    distance_meters: 1000,
+    notes: null,
+    source: "manual" as const,
+  };
+  const record = weeklyTrainingRecord(
+    [session],
+    [mondayActivity],
+    "2027-01-04",
+    "America/Los_Angeles",
+    new Date("2027-01-12T00:00:00Z"),
+  );
+  expect(record.sessions).toEqual([{ session, activity: mondayActivity }]);
+  expect(record.activities).toEqual([]);
 });
 
 it.each([

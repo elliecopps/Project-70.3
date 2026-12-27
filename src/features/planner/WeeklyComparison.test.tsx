@@ -8,6 +8,7 @@ import {
 import { Activity } from "./activities";
 import { usePlanner } from "./PlannerProvider";
 import { SessionRow } from "./schema";
+import { ProfileTimeZoneProvider } from "../account/ProfileTimeZoneContext";
 
 jest.mock("./PlannerProvider", () => ({ usePlanner: jest.fn() }));
 beforeEach(() => jest.useFakeTimers().setSystemTime(new Date(2027, 0, 5, 12)));
@@ -60,9 +61,17 @@ function provide(sessions: SessionRow[], activities: Activity[]) {
   });
 }
 
+async function renderComparison(timeZone = "UTC") {
+  return render(
+    <ProfileTimeZoneProvider timeZone={timeZone}>
+      <WeeklyComparison />
+    </ProfileTimeZoneProvider>,
+  );
+}
+
 it("shows zero plans explicitly and lets recorded volume pass the plan marker", async () => {
   provide([session], [{ ...activity, distance_meters: 1500 }]);
-  await render(<WeeklyComparison />);
+  await renderComparison();
 
   expect(
     screen.getByLabelText("swim: 45 min recorded, 30 min planned"),
@@ -82,7 +91,7 @@ it("shows zero plans explicitly and lets recorded volume pass the plan marker", 
 
 it("labels unknown distances without treating missing values as zero", async () => {
   provide([], [activity]);
-  await render(<WeeklyComparison />);
+  await renderComparison();
   await fireEvent.press(screen.getByRole("button", { name: "Distance" }));
 
   expect(
@@ -137,7 +146,7 @@ it("uses confirmed matches, distinguishes skipped sessions, and shows recorded t
       { ...activity, id: "unlinked" },
     ],
   );
-  await render(<WeeklyComparison />);
+  await renderComparison();
   expect(
     screen.getByText(
       /Planned swim · Activity linked · 45 min recorded lap time \(TCX\)/,
@@ -160,11 +169,19 @@ it("shows both a skip and its linked recording when both exist", async () => {
     [{ ...session, status: "skipped" }],
     [{ ...activity, source: "fit", planned_session_id: session.id }],
   );
-  await render(<WeeklyComparison />);
+  await renderComparison();
   expect(
     screen.getByText(/Marked skipped · Activity linked · 45 min elapsed/),
   ).toBeTruthy();
   expect(
     screen.getByText(/Recorded time combines FIT elapsed time/),
   ).toBeTruthy();
+});
+
+
+it("uses the athlete timezone when the device is still on Sunday", async () => {
+  jest.useFakeTimers().setSystemTime(new Date("2027-01-10T23:30:00Z"));
+  provide([], []);
+  await renderComparison("Asia/Tokyo");
+  expect(screen.getByText("Jan 11 – Jan 17, 2027")).toBeTruthy();
 });
