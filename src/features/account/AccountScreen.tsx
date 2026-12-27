@@ -10,6 +10,7 @@ import {
   profileSchema,
 } from "./model";
 import { useAccount } from "./AccountProvider";
+import { TrainingDataExport } from "./TrainingDataExport";
 
 export function SignInScreen() {
   const [email, setEmail] = useState("");
@@ -161,6 +162,7 @@ export function ProfileScreen({ children }: { children: React.ReactNode }) {
               setEditing(true);
             }}
           />
+          <TrainingDataExport key={userId} expectedUserId={userId} />
           <SignOut />
           <Action
             title="Close account settings"
