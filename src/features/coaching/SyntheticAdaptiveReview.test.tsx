@@ -49,7 +49,7 @@ it("re-runs the complete week for an alternate eligible bike slot", async () => 
   await render(<SyntheticAdaptiveReview />);
   await fireEvent.press(
     screen.getByRole("button", {
-      name: "Bike option: 2027-03-14 · 07:00:00",
+      name: "Bike window: 2027-03-14 · 07:00–08:30",
     }),
   );
   expect(
@@ -61,4 +61,20 @@ it("re-runs the complete week for an alternate eligible bike slot", async () => 
   expect(
     screen.getByText("After: 2027-03-13 · 07:00:00 · America/Los_Angeles"),
   ).toBeTruthy();
+});
+
+it("blocks approval after choosing a window too short for the existing workout", async () => {
+  await render(<SyntheticAdaptiveReview />);
+  await fireEvent.press(
+    screen.getByRole("button", {
+      name: "Bike window: 2027-03-08 · 09:00–09:30",
+    }),
+  );
+  expect(screen.getByText(/No candidate window fits/)).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Review approval" })).toBeNull();
+
+  await fireEvent.press(
+    screen.getByRole("button", { name: "Restore original simulation" }),
+  );
+  expect(screen.getByRole("button", { name: "Review approval" })).toBeTruthy();
 });
