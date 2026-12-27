@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/react-native";
+import { ProfileProvider } from "../account/ProfileContext";
 import WorkoutDetailRoute from "./WorkoutDetailScreen";
 import type { Activity } from "./activities";
 import type { SessionRow } from "./schema";
@@ -6,7 +7,7 @@ import type { SessionRow } from "./schema";
 let mockConnected = false;
 let mockId: string | undefined = "demo-swim";
 let mockActivities: Activity[] = [];
-const mockSession: SessionRow = {
+const ride: SessionRow = {
   id: "40000000-0000-4000-8000-000000000005",
   title: "Personal ride",
   sport: "bike",
@@ -31,6 +32,7 @@ const mockSession: SessionRow = {
     },
   ],
 };
+let mockSession = ride;
 jest.mock("expo-router", () => ({
   useLocalSearchParams: () => ({ id: mockId }),
   useRouter: () => ({
@@ -102,5 +104,46 @@ it("keeps recording recovery open after a linked actual arrives", async () => {
     mockConnected = false;
     mockId = "demo-swim";
     mockActivities = [];
+  }
+});
+
+it("shows whole pool lengths only when a connected swimmer has a saved pool length", async () => {
+  mockConnected = true;
+  mockSession = {
+    ...ride,
+    sport: "swim",
+    workout_steps: [
+      {
+        id: "main",
+        label: "Swim set",
+        distanceMeters: 100,
+        repeats: 3,
+        instruction: "Swim at a comfortable effort.",
+      },
+    ],
+  };
+  mockId = mockSession.id;
+  try {
+    const { rerender } = await render(
+      <ProfileProvider
+        settings={{ time_zone: "America/Chicago", pool_length_m: 50 }}
+      >
+        <WorkoutDetailRoute />
+      </ProfileProvider>,
+    );
+    expect(screen.getByText("2 lengths each · 50 m pool")).toBeTruthy();
+    await rerender(
+      <ProfileProvider
+        settings={{ time_zone: "America/Chicago", pool_length_m: null }}
+      >
+        <WorkoutDetailRoute />
+      </ProfileProvider>,
+    );
+    expect(screen.getByText("3 × 100 m")).toBeTruthy();
+    expect(screen.queryByText(/lengths each/)).toBeNull();
+  } finally {
+    mockConnected = false;
+    mockId = "demo-swim";
+    mockSession = ride;
   }
 });

@@ -8,7 +8,7 @@ import {
 import { Activity } from "./activities";
 import { usePlanner } from "./PlannerProvider";
 import { SessionRow } from "./schema";
-import { ProfileTimeZoneProvider } from "../account/ProfileTimeZoneContext";
+import { ProfileProvider } from "../account/ProfileContext";
 
 jest.mock("./PlannerProvider", () => ({ usePlanner: jest.fn() }));
 beforeEach(() => jest.useFakeTimers().setSystemTime(new Date(2027, 0, 5, 12)));
@@ -63,9 +63,9 @@ function provide(sessions: SessionRow[], activities: Activity[]) {
 
 async function renderComparison(timeZone = "UTC") {
   return render(
-    <ProfileTimeZoneProvider timeZone={timeZone}>
+    <ProfileProvider settings={{ time_zone: timeZone, pool_length_m: null }}>
       <WeeklyComparison />
-    </ProfileTimeZoneProvider>,
+    </ProfileProvider>,
   );
 }
 

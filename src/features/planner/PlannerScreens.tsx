@@ -23,7 +23,7 @@ import {
 } from "./schema";
 import { LocalDate, LocalTime, PlannedSession } from "../training/model";
 import { friendlyError } from "../account/model";
-import { useProfileTimeZone } from "../account/ProfileTimeZoneContext";
+import { useProfileTrainingSettings } from "../account/ProfileContext";
 import { TodayBrief, TodayGoal, TodayItem } from "./TodayBrief";
 const zone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 function isStaleSchedule(error: unknown): boolean {
@@ -63,7 +63,7 @@ export function TrainingStatus() {
 }
 export function PersonalToday() {
   const router = useRouter();
-  const athleteZone = useProfileTimeZone();
+  const athleteZone = useProfileTrainingSettings()?.time_zone;
   const { sessions, goal, activities, loading, error, reload } = usePlanner();
   const now = new Date();
   const today = todayInZone(zone(), now);
