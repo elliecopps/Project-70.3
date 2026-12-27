@@ -23,6 +23,8 @@ Commercial benchmark still open. Official sites were inaccessible from Cloud. Wi
 
 ## Evidence and limits
 
+See the [runner and triathlete evidence brief](implementation/adaptive-planning-evidence.md) for research access, design decisions and the release sequence. The [pilot review findings](implementation/pilot-review-findings.md) track issues that affect plan continuity and readiness.
+
 **Directly inspected research materials**
 
 - [Train2Adapt study abstract](https://github.com/Luukings/Train2Adapt#abstract). In 27 recreational cyclists completing a 12-week study, predicting the change in 4 km performance was harder than predicting baseline performance (reported R² 0.483 vs 0.923). This small cycling study supports caution about forecasting individual improvement. It cannot validate a triathlon readiness score.
