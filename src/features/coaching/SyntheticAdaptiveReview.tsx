@@ -6,6 +6,13 @@ import { draftAdaptiveWeek, type AdaptiveWeekInput } from "./adaptiveWeek";
 
 const planId = "00000000-0000-4000-8000-000000000101";
 const zone = "America/Los_Angeles";
+const bikeDurationSeconds = 3600;
+const bikeWindows = [
+  { date: "2027-03-08", time: "07:00:00", latestFinishTime: "08:00:00" },
+  { date: "2027-03-08", time: "09:00:00", latestFinishTime: "09:30:00" },
+  { date: "2027-03-09", time: "07:00:00", latestFinishTime: "08:00:00" },
+  { date: "2027-03-14", time: "07:00:00", latestFinishTime: "08:30:00" },
+];
 const position: NonNullable<AdaptiveWeekInput["position"]> = {
   training_plan_id: planId,
   user_id: "00000000-0000-4000-8000-000000000102",
@@ -65,6 +72,7 @@ const base: AdaptiveWeekInput = {
         time_zone: zone,
         outcome: "planned",
         priority: 10,
+        confirmedDurationSeconds: bikeDurationSeconds,
         hard: false,
         fixed: false,
       },
@@ -72,11 +80,7 @@ const base: AdaptiveWeekInput = {
     eligible: {
       "fictional-run": [{ date: "2027-03-12", time: "08:00:00" }],
       "fictional-swim": [{ date: "2027-03-13", time: "07:00:00" }],
-      "fictional-bike": [
-        { date: "2027-03-09", time: "07:00:00" },
-        { date: "2027-03-08", time: "07:00:00" },
-        { date: "2027-03-14", time: "07:00:00" },
-      ],
+      "fictional-bike": bikeWindows,
     },
     availability: { ...emptyAvailability, pool_weekdays: [1, 6] },
     trips: [
@@ -99,7 +103,9 @@ export function SyntheticAdaptiveReview({
 }: {
   safety?: AdaptiveWeekInput["safety"];
 }) {
-  const [selectedBikeSlot, setSelectedBikeSlot] = useState<string | null>(null);
+  const [selectedBikeSlot, setSelectedBikeSlot] = useState<
+    (typeof bikeWindows)[number] | null
+  >(null);
   const [decision, setDecision] = useState<Decision>(null);
   const [reason, setReason] = useState("");
   const [result, setResult] = useState<"approved" | "rejected" | null>(null);
@@ -112,12 +118,7 @@ export function SyntheticAdaptiveReview({
         eligible: selectedBikeSlot
           ? {
               ...base.simulation.eligible,
-              "fictional-bike": [
-                {
-                  date: selectedBikeSlot.split("|")[0] ?? "",
-                  time: selectedBikeSlot.split("|")[1] ?? null,
-                },
-              ],
+              "fictional-bike": [selectedBikeSlot],
             }
           : base.simulation.eligible,
       },
@@ -192,20 +193,20 @@ export function SyntheticAdaptiveReview({
           {!decision && !result && review.status === "ready" && (
             <>
               <Body>
-                Try an alternate eligible bike slot. The full week is
-                re-simulated and shown for review.
+                Try a different window for the {bikeDurationSeconds / 60}-minute
+                bike workout. The simulator checks the entire week again.
               </Body>
-              {base.simulation.eligible["fictional-bike"]
-                ?.filter((slot) => slot.date !== "2027-03-09")
+              {bikeWindows
+                .filter((slot) => slot.date !== "2027-03-09")
                 .map((slot) => {
-                  const key = `${slot.date}|${slot.time ?? ""}`;
+                  const key = `${slot.date}|${slot.time}`;
                   return (
                     <Action
                       key={key}
-                      title={`Bike option: ${slot.date} · ${slot.time ?? "No set time"}`}
-                      selected={selectedBikeSlot === key}
+                      title={`Bike window: ${slot.date} · ${slot.time.slice(0, 5)}–${slot.latestFinishTime.slice(0, 5)}`}
+                      selected={selectedBikeSlot === slot}
                       onPress={() => {
-                        setSelectedBikeSlot(key);
+                        setSelectedBikeSlot(slot);
                         setDecision(null);
                       }}
                     />
