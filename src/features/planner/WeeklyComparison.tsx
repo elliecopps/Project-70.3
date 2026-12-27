@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useProfileTimeZone } from "../account/ProfileTimeZoneContext";
 import { StyleSheet, Text, View } from "react-native";
 import { Action } from "../../components/ui/Form";
 import { Body, Card } from "../../components/ui/Screen";
@@ -18,8 +19,6 @@ const colors = {
   run: "#26734D",
   strength: "#70558A",
 };
-const deviceZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
-
 function weekRange(week: string) {
   const day = (value: string) => {
     const date = new Date(`${value}T12:00:00Z`);
@@ -124,23 +123,37 @@ export function comparisonBarGeometry(actual: number, planned: number) {
 
 export function WeeklyComparison() {
   const { sessions, activities } = usePlanner();
-  const [week, setWeek] = useState(mondayOf(todayInZone(deviceZone())));
+  const zone = useProfileTimeZone();
+  const [week, setWeek] = useState(() =>
+    zone ? mondayOf(todayInZone(zone)) : "",
+  );
   const [metric, setMetric] = useState<Metric>("time");
-  const zone = deviceZone();
-  const totals = weeklyTotals(sessions, activities, week, zone);
-  const record = weeklyTrainingRecord(sessions, activities, week, zone);
+  if (!zone) return <Body>Your athlete timezone is unavailable.</Body>;
+  const activeWeek = week || mondayOf(todayInZone(zone));
+  const asOf = new Date();
+  const totals = weeklyTotals(sessions, activities, activeWeek, zone, asOf);
+  const record = weeklyTrainingRecord(
+    sessions,
+    activities,
+    activeWeek,
+    zone,
+    asOf,
+  );
 
   return (
     <Card title="Weekly comparison">
       <View style={styles.navigation}>
         <Action
           title="Previous week"
-          onPress={() => setWeek(shiftDate(week, -7))}
+          onPress={() => setWeek(shiftDate(activeWeek, -7))}
         />
         <Text accessibilityLiveRegion="polite" style={styles.range}>
-          {weekRange(week)}
+          {weekRange(activeWeek)}
         </Text>
-        <Action title="Next week" onPress={() => setWeek(shiftDate(week, 7))} />
+        <Action
+          title="Next week"
+          onPress={() => setWeek(shiftDate(activeWeek, 7))}
+        />
       </View>
       <View
         accessibilityLabel="Comparison metric controls"
@@ -261,8 +274,8 @@ export function WeeklyComparison() {
         metrics sum only entered step values and repeats. Missing values and
         rest are not estimated. Swim distances use meters. Bike/run values use
         meters below 1 km and kilometers above it, independent of profile units.
-        Unknown actual distances are excluded. Actuals use the device timezone;
-        plans use scheduled local dates.
+        Unknown actual distances are excluded. Actuals use your athlete timezone
+        ({zone}); plans use scheduled local dates.
       </Body>
     </Card>
   );
