@@ -181,6 +181,9 @@ export function createCoachHandler(deps: CoachDependencies) {
       const messages = recentMessages.some((item) => item.id === message.id)
         ? recentMessages.slice(-8)
         : [...recentMessages.slice(-7), message];
+      if (!(await deps.hasConsent(userId, authorization))) {
+        return json(403, { error: "Enable AI coaching consent first." });
+      }
       const completion = parseCoachCompletion(
         await deps.generateReply({
           topic: conversation.topic,
