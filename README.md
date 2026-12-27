@@ -12,9 +12,7 @@ Development proceeds through reviewable milestones. M1 adds onboarding, authenti
 
 ## Setup
 
-Use the [private pilot setup guide](docs/implementation/pilot-setup.md) for the public app connection, server secrets and recovery review smoke test.
-
-Use Node 24 and npm. Run `npm ci`, configure `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` from `.env.example`, then run `npm start`. Open the app in a supported Expo client, iOS or Android simulator, or run `npm run web`. Live Coach replies also require the server-side OpenAI secret described in [M2 setup](docs/implementation/m2-stages.md); never put that secret in the app environment.
+Use Node 24 and npm. The owner quick start covers the current pilot branch, hosted Supabase setup and a short end-to-end test. [Owner quick start](docs/implementation/owner-quick-start.md)
 
 ## Quality checks
 
@@ -30,8 +28,8 @@ Run `npm start` and check Today and Calendar on a narrow iOS or Android simulato
 
 ## Local Supabase database checks
 
-M1 migrations and two-athlete RLS tests use the local Supabase stack. Start Docker, then run `npm run db:start` and `npm run db:test`. Run `npm run db:stop` when finished. These commands use the pinned Supabase CLI 3.8.0 through `npx`; they do not need a hosted project or production credentials. The current M1 slice defines the database boundary only. App authentication and persistence are added in follow-up slices.
+Start Docker, then run `npm run db:start` and `npm run db:test`. Run `npm run db:stop` when finished. These commands use the pinned Supabase CLI 3.8.0. GitHub CI also runs the migration and database tests. The hosted pilot is available for app testing without Docker. [Hosted pilot setup](docs/implementation/pilot-setup.md)
 
-## M1 personal training implementation
+## Current pilot
 
-Review the stacked M1 stages in order: authentication/onboarding, personal plan/calendar persistence, activity tracking/reschedule undo, and setup/draft/visual verification. See [stage summaries and hosted setup without Docker](docs/implementation/m1-stages.md), [bring-your-own-plan JSON format](docs/implementation/plan-format.md), and [visual verification and limitations](docs/verification/m1/README.md). The current Coach screen supports consent-based private topic conversations and editable athlete context. Personalized plan creation and versioned, athlete-approved plan updates are still planned for M2b; scheduled ongoing weekly reviews remain M6. See [M2 implementation and setup](docs/implementation/m2-stages.md). Nutrition and advanced predictions remain later milestones.
+The signed-in app supports private plans and workout history, FIT and TCX activity import, athlete-approved calendar proposals, saved fueling rehearsals, and a scoped training export. The adaptive planner is a developer simulation. Live Garmin and Strava connections and personalized season generation remain on the roadmap. [Adaptive coaching roadmap](docs/ADAPTIVE_COACHING.md) · [Garmin and Strava guide](docs/implementation/device-owner-test-guide.md)
