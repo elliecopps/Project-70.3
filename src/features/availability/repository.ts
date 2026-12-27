@@ -16,7 +16,7 @@ export async function loadAvailability() {
     backend()
       .from("training_availability")
       .select(
-        "pool_weekdays,work_trip_pool_access,work_trip_bike_access,share_with_coach",
+        "pool_weekdays,work_trip_pool_access,work_trip_bike_access,share_with_coach,hard_workout_spacing_days,protected_rest_weekdays",
       )
       .maybeSingle(),
     backend()

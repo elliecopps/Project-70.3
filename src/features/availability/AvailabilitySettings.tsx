@@ -75,6 +75,7 @@ export function AvailabilitySettings({
   const [attempt, setAttempt] = useState(0);
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
+  const [spacingText, setSpacingText] = useState("");
   const [removeId, setRemoveId] = useState<string | null>(null);
   const [tripError, setTripError] = useState("");
 
@@ -85,6 +86,9 @@ export function AvailabilitySettings({
         if (!current) return;
         setSettings(result.settings);
         setSavedDefaults(result.settings);
+        setSpacingText(
+          result.settings.hard_workout_spacing_days?.toString() ?? "",
+        );
         setTrips(result.trips);
         setHasMoreTrips(result.hasMoreTrips);
         setTimeZone(result.timeZone);
@@ -135,12 +139,27 @@ export function AvailabilitySettings({
 
   async function saveSettings() {
     if (!session) return;
+    const spacingValue = spacingText.trim() === "" ? null : Number(spacingText);
+    if (
+      spacingValue !== null &&
+      (!Number.isInteger(spacingValue) || spacingValue < 0 || spacingValue > 6)
+    ) {
+      setError(
+        "Enter a whole number from 0 to 6, or leave it blank if unknown.",
+      );
+      return;
+    }
+    const nextSettings = {
+      ...settings,
+      hard_workout_spacing_days: spacingValue,
+    };
     setBusy(true);
     setError("");
     setSaved(false);
     try {
-      await saveAvailability(session.user.id, settings);
-      setSavedDefaults(settings);
+      await saveAvailability(session.user.id, nextSettings);
+      setSettings(nextSettings);
+      setSavedDefaults(nextSettings);
       setSaved(true);
     } catch (cause) {
       setError(friendlyError(cause));
@@ -329,6 +348,65 @@ export function AvailabilitySettings({
                       setSettings({
                         ...settings,
                         pool_weekdays: selected
+                          ? days.filter((item) => item !== value)
+                          : [...days, value].sort((a, b) => a - b),
+                      });
+                      setSaved(false);
+                    }}
+                    disabled={busy}
+                  />
+                );
+              })}
+              <Body>
+                Minimum full days between hard workouts. Leave blank if unknown;
+                0 means no full day is required.
+              </Body>
+              <Field
+                label="Full days between hard workouts (0–6, blank unknown)"
+                value={spacingText}
+                onChangeText={(value) => {
+                  setSpacingText(value);
+                  setSaved(false);
+                }}
+                keyboardType="number-pad"
+                maxLength={2}
+                editable={!busy}
+              />
+              <Body>
+                Protected rest weekdays. Select only days you have confirmed
+                should stay free of workouts.
+              </Body>
+              <Action
+                title="Protected rest days unknown"
+                selected={settings.protected_rest_weekdays === null}
+                onPress={() => {
+                  setSettings({ ...settings, protected_rest_weekdays: null });
+                  setSaved(false);
+                }}
+                disabled={busy}
+              />
+              <Action
+                title="No protected rest days"
+                selected={settings.protected_rest_weekdays?.length === 0}
+                onPress={() => {
+                  setSettings({ ...settings, protected_rest_weekdays: [] });
+                  setSaved(false);
+                }}
+                disabled={busy}
+              />
+              {weekdays.map((day, index) => {
+                const value = index + 1;
+                const days = settings.protected_rest_weekdays ?? [];
+                const selected = days.includes(value);
+                return (
+                  <Action
+                    key={`rest-${day}`}
+                    title={`Protected rest: ${day}`}
+                    selected={selected}
+                    onPress={() => {
+                      setSettings({
+                        ...settings,
+                        protected_rest_weekdays: selected
                           ? days.filter((item) => item !== value)
                           : [...days, value].sort((a, b) => a - b),
                       });

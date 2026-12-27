@@ -9,12 +9,26 @@ export const availabilitySchema = z.object({
   work_trip_pool_access: accessSchema,
   work_trip_bike_access: accessSchema,
   share_with_coach: z.boolean(),
+  hard_workout_spacing_days: z
+    .number()
+    .int()
+    .min(0)
+    .max(6)
+    .nullable()
+    .default(null),
+  protected_rest_weekdays: z
+    .array(z.number().int().min(1).max(7))
+    .max(7)
+    .nullable()
+    .default(null),
 });
 export const emptyAvailability: Availability = {
   pool_weekdays: null,
   work_trip_pool_access: null,
   work_trip_bike_access: null,
   share_with_coach: false,
+  hard_workout_spacing_days: null,
+  protected_rest_weekdays: null,
 };
 
 const dates = {

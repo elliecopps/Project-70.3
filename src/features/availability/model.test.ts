@@ -1,9 +1,34 @@
 import {
   emptyAvailability,
+  availabilitySchema,
   trainingAccessOn,
   workTripDates,
   workTripInputSchema,
 } from "./model";
+
+it("keeps optional spacing distinct from zero and defaults legacy rows safely", () => {
+  const legacy = availabilitySchema.parse({
+    pool_weekdays: null,
+    work_trip_pool_access: null,
+    work_trip_bike_access: null,
+    share_with_coach: false,
+  });
+  expect(legacy.hard_workout_spacing_days).toBeNull();
+  expect(legacy.protected_rest_weekdays).toBeNull();
+  expect(
+    availabilitySchema.parse({
+      ...emptyAvailability,
+      hard_workout_spacing_days: 0,
+      protected_rest_weekdays: [],
+    }).hard_workout_spacing_days,
+  ).toBe(0);
+  expect(
+    availabilitySchema.safeParse({
+      ...emptyAvailability,
+      hard_workout_spacing_days: 7,
+    }).success,
+  ).toBe(false);
+});
 
 it("returns editable dates for work travel across a week boundary", () => {
   expect(
