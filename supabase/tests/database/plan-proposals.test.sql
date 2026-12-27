@@ -1,5 +1,5 @@
 begin;
-select plan(26);
+select plan(27);
 
 insert into auth.users (id, email)
 values
@@ -43,7 +43,8 @@ select throws_ok($$select public.approve_plan_proposal('11100000-0000-4000-8000-
 select set_config('request.jwt.claim.sub','a1000000-0000-4000-8000-000000000001',true);
 select is((select scheduled_date from public.planned_sessions where id='a7000000-0000-4000-8000-000000000007'),current_setting('test.week_start')::date - 7,'later-week approval leaves earlier completed plan session unchanged');
 select is((select planned_session_id from public.completed_activities where id='a8000000-0000-4000-8000-000000000008'),'a7000000-0000-4000-8000-000000000007'::uuid,'later-week approval preserves the earlier actual link');
-select is((public.undo_session_move('e5000000-0000-4000-8000-000000000005')).scheduled_date,current_setting('test.week_start')::date + 1,'approved move can be undone through the existing ledger');
+select is((select change_source from public.planned_session_changes where planned_session_id='e5000000-0000-4000-8000-000000000005'),'legacy','proposal history remains visible without inferred manual provenance');
+select throws_ok($$select public.undo_session_move('e5000000-0000-4000-8000-000000000005',(select id from public.planned_session_changes where planned_session_id='e5000000-0000-4000-8000-000000000005'),current_setting('test.week_start')::date + 4,'08:00','UTC')$$,'40001',null,'manual undo cannot overwrite an approval move');
 
 insert into public.plan_proposals(id,user_id,training_plan_id,week_start,base_plan_version,reason,explanation,changes)
 values ('22200000-0000-4000-8000-000000000022','a1000000-0000-4000-8000-000000000001','c3000000-0000-4000-8000-000000000003',current_setting('test.week_start')::date,2,'Reduce load','Rest instead of the swim.','[{"session_id":"f6000000-0000-4000-8000-000000000006","patch":{"status":"skipped"}}]');

@@ -137,9 +137,51 @@ export async function editWorkout(
   if (error) throw error;
   return sessionRowSchema.parse(data);
 }
-export async function undoMove(sessionId: string) {
+export const undoTargetSchema = z.object({
+  changeId: z.string().uuid(),
+  previousDate: z.string(),
+  previousTime: z.string().nullable(),
+  previousTimeZone: z.string(),
+  currentDate: z.string(),
+  currentTime: z.string().nullable(),
+  currentTimeZone: z.string(),
+});
+export type UndoTarget = z.infer<typeof undoTargetSchema>;
+
+export async function prepareUndo(
+  session: SessionRow,
+): Promise<UndoTarget | null> {
+  const userId = await ownerId();
+  const { data: latest, error: historyError } = await backend()
+    .from("planned_session_changes")
+    .select(
+      "id, change_source, previous_date, previous_time, previous_time_zone, new_date, new_time, new_time_zone",
+    )
+    .eq("user_id", userId)
+    .eq("planned_session_id", session.id)
+    .order("change_order", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (historyError) throw historyError;
+  if (!latest || latest.change_source !== "manual") return null;
+  return undoTargetSchema.parse({
+    changeId: latest.id,
+    previousDate: latest.previous_date,
+    previousTime: latest.previous_time,
+    previousTimeZone: latest.previous_time_zone,
+    currentDate: latest.new_date,
+    currentTime: latest.new_time,
+    currentTimeZone: latest.new_time_zone,
+  });
+}
+
+export async function undoMove(sessionId: string, target: UndoTarget) {
   const { data, error } = await backend().rpc("undo_session_move", {
     p_session_id: sessionId,
+    p_change_id: target.changeId,
+    p_expected_date: target.currentDate,
+    p_expected_time: target.currentTime,
+    p_expected_time_zone: target.currentTimeZone,
   });
   if (error) throw error;
   return sessionRowSchema.parse(data);
