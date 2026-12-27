@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useProfileTimeZone } from "../account/ProfileTimeZoneContext";
+import { useProfileTrainingSettings } from "../account/ProfileContext";
 import { StyleSheet, Text, View } from "react-native";
 import { Action } from "../../components/ui/Form";
 import { Body, Card } from "../../components/ui/Screen";
@@ -123,7 +123,7 @@ export function comparisonBarGeometry(actual: number, planned: number) {
 
 export function WeeklyComparison() {
   const { sessions, activities } = usePlanner();
-  const zone = useProfileTimeZone();
+  const zone = useProfileTrainingSettings()?.time_zone;
   const [week, setWeek] = useState(() =>
     zone ? mondayOf(todayInZone(zone)) : "",
   );

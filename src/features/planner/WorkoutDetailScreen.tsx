@@ -1,3 +1,4 @@
+import { useProfileTrainingSettings } from "../account/ProfileContext";
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -146,6 +147,8 @@ function OwnedDetail({ id }: { id: string }) {
   const router = useRouter();
   const { sessions, activities, loading, error, reload } = usePlanner();
   const [recording, setRecording] = useState(false);
+  const poolLengthMeters =
+    useProfileTrainingSettings()?.pool_length_m ?? undefined;
   const session = sessions.find((row) => row.id === id);
   if (!session && loading)
     return (
@@ -172,7 +175,7 @@ function OwnedDetail({ id }: { id: string }) {
   const actual = activities.find(
     (item) => item.planned_session_id === session.id,
   );
-  const view = toPlanned(session);
+  const view = toPlanned(session, poolLengthMeters);
   return (
     <Screen demo={false}>
       <BackAction />
@@ -222,7 +225,10 @@ function OwnedDetail({ id }: { id: string }) {
     </Screen>
   );
 }
-function toPlanned(row: SessionRow): WorkoutView {
+function toPlanned(
+  row: SessionRow,
+  poolLengthMeters: WorkoutView["poolLengthMeters"],
+): WorkoutView {
   return {
     sport: row.sport,
     title: row.title,
@@ -232,6 +238,7 @@ function toPlanned(row: SessionRow): WorkoutView {
       timeZone: row.time_zone,
     },
     steps: row.workout_steps,
+    poolLengthMeters,
   };
 }
 function DemoDetail({ id }: { id: string }) {
