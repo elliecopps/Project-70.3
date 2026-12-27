@@ -17,10 +17,16 @@ export type WeekSimulationWorkout = Pick<
   priority: number;
   hard: boolean;
   fixed: boolean;
+  /** Athlete-confirmed total elapsed seconds, including recovery and transitions. */
+  confirmedDurationSeconds?: number;
 };
 
 type Slot = { date: string; time: string | null };
-type Candidate = { date: string; time?: string | null };
+type Candidate = {
+  date: string;
+  time?: string | null;
+  latestFinishTime?: string;
+};
 type Placement = Slot & {
   workoutId: string;
   reason: "fixed" | "kept" | "moved";
@@ -80,26 +86,33 @@ function localSecond(instant: number, wallClock: Intl.DateTimeFormat) {
   );
 }
 
-/**
- * Find nearby timezone offsets and count those that round-trip to the desired
- * calendar time. Zero means a clock gap. Two means an ambiguous clock repeat.
- * The wall-clock second is enough to resolve offsets; placements keep the
- * source's original fractional precision.
- */
-function hasUniqueLocalStart(slot: Slot, wallClock: Intl.DateTimeFormat) {
-  if (slot.time === null) return true;
-  const time = timeKey(slot.time);
-  if (!time) return false;
+// Resolve the unique instant while retaining the source's fractional precision.
+function localInstant(slot: Slot, wallClock: Intl.DateTimeFormat) {
+  const time = slot.time && timeKey(slot.time);
+  if (!time) return null;
   const desired = Date.parse(`${slot.date}T${time.slice(0, 8)}Z`);
   const day = 86_400_000;
-  const samples = [desired - day, desired, desired + day];
   const offsets = new Set(
-    samples.map((instant) => localSecond(instant, wallClock) - instant),
+    [desired - day, desired, desired + day].map(
+      (instant) => localSecond(instant, wallClock) - instant,
+    ),
   );
+  const matches = [...offsets]
+    .map((offset) => desired - offset)
+    .filter((instant) => localSecond(instant, wallClock) === desired);
+  return matches.length === 1
+    ? { milliseconds: matches[0], microseconds: Number(time.slice(9)) }
+    : null;
+}
+
+function elapsedMicros(
+  start: NonNullable<ReturnType<typeof localInstant>>,
+  end: NonNullable<ReturnType<typeof localInstant>>,
+) {
   return (
-    [...offsets].filter(
-      (offset) => localSecond(desired - offset, wallClock) === desired,
-    ).length === 1
+    (end.milliseconds - start.milliseconds) * 1000 +
+    end.microseconds -
+    start.microseconds
   );
 }
 
@@ -233,7 +246,11 @@ export function simulateWeek(input: WeekSimulationInput): WeekSimulationResult {
       !localDateSchema.safeParse(date).success ||
       workout.time_zone !== input.timeZone ||
       timeKey(workout.scheduled_time) === null ||
-      !Number.isFinite(workout.priority)
+      !Number.isFinite(workout.priority) ||
+      (workout.confirmedDurationSeconds !== undefined &&
+        (!Number.isSafeInteger(workout.confirmedDurationSeconds) ||
+          workout.confirmedDurationSeconds < 1 ||
+          workout.confirmedDurationSeconds > 86_400))
     ) {
       return defer(
         "An approved workout has invalid or conflicting scheduling data.",
@@ -279,9 +296,10 @@ export function simulateWeek(input: WeekSimulationInput): WeekSimulationResult {
       );
     }
     const candidates = (input.eligible[workout.id] ?? []).map(
-      ({ date, time }) => ({
+      ({ date, time, latestFinishTime }) => ({
         date,
         time: time ?? null,
+        latestFinishTime,
       }),
     );
     if (
@@ -294,14 +312,46 @@ export function simulateWeek(input: WeekSimulationInput): WeekSimulationResult {
         workout.id,
       );
     }
-    if (candidates.some((slot) => !hasUniqueLocalStart(slot, wallClock))) {
+    const fitting: Slot[] = [];
+    const duration = workout.confirmedDurationSeconds;
+    for (const { date, time, latestFinishTime } of candidates) {
+      const slot = { date, time };
+      const start = localInstant(slot, wallClock);
+      if (time !== null && !start) {
+        return defer(
+          "An eligible start time is skipped or repeated by a clock change.",
+          workout.id,
+          "Can you confirm a different local start time?",
+        );
+      }
+      if (latestFinishTime !== undefined || duration !== undefined) {
+        const finishDate =
+          latestFinishTime === undefined ? shiftDate(date, 1) : date;
+        const finish = localDateSchema.safeParse(finishDate).success
+          ? localInstant(
+              { date: finishDate, time: latestFinishTime ?? "00:00" },
+              wallClock,
+            )
+          : null;
+        if (!start || !finish || duration === undefined) {
+          return defer(
+            "A candidate finish window cannot be checked against the confirmed workout duration.",
+            workout.id,
+            "Can you confirm the total duration and a valid local finish time?",
+          );
+        }
+        if (elapsedMicros(start, finish) < duration * 1_000_000) continue;
+      }
+      fitting.push(slot);
+    }
+    if (candidates.length > 0 && fitting.length === 0) {
       return defer(
-        "An eligible start time is skipped or repeated by a clock change.",
+        "No candidate window fits the confirmed workout duration within its local day.",
         workout.id,
-        "Can you confirm a different local start time?",
+        "Can you confirm a slot with more time?",
       );
     }
-    slotsByWorkout.set(workout.id, candidates);
+    slotsByWorkout.set(workout.id, fitting);
     planned.push(workout);
   }
 
@@ -348,6 +398,45 @@ export function simulateWeek(input: WeekSimulationInput): WeekSimulationResult {
     result.placements.push({ ...slot, workoutId: workout.id, reason: "fixed" });
     occupiedDays.add(slot.date);
     if (workout.hard) hardDates.push(slot.date);
+  }
+
+  // If explicit durations are in play, same-day fixed commitments need enough
+  // information to prove they do not overlap. Distances never supply duration.
+  for (let leftIndex = 0; leftIndex < fixed.length; leftIndex += 1) {
+    const left = fixed[leftIndex];
+    for (const right of fixed.slice(leftIndex + 1)) {
+      if (left.scheduled_date !== right.scheduled_date) continue;
+      if (
+        left.confirmedDurationSeconds === undefined &&
+        right.confirmedDurationSeconds === undefined
+      )
+        continue;
+      const leftStart = localInstant(approvedSlot(left), wallClock);
+      const rightStart = localInstant(approvedSlot(right), wallClock);
+      const leftDuration = left.confirmedDurationSeconds;
+      const rightDuration = right.confirmedDurationSeconds;
+      if (
+        !leftStart ||
+        !rightStart ||
+        leftDuration === undefined ||
+        rightDuration === undefined
+      ) {
+        return defer(
+          "Same-day fixed commitments need confirmed durations and unambiguous local times to check overlap.",
+          leftDuration === undefined ? left.id : right.id,
+        );
+      }
+      const startsApart = elapsedMicros(leftStart, rightStart);
+      if (
+        startsApart < leftDuration * 1_000_000 &&
+        -startsApart < rightDuration * 1_000_000
+      ) {
+        return defer(
+          "Same-day fixed commitments overlap by confirmed duration.",
+          right.id,
+        );
+      }
+    }
   }
 
   const movableHardCount = planned.filter(

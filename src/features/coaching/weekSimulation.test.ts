@@ -299,6 +299,76 @@ it.each([
   },
 );
 
+it("accepts an exact fit inside an athlete-confirmed latest-finish window", () => {
+  const result = simulateWeek({
+    ...base,
+    workouts: [
+      workout("run", "run", friday, { confirmedDurationSeconds: 3600 }),
+    ],
+    eligible: {
+      run: [
+        {
+          date: friday,
+          time: "08:00:00.000011",
+          latestFinishTime: "09:00:00.000011",
+        },
+      ],
+    },
+  });
+  expect(result).toMatchObject({
+    status: "ready",
+    placements: [{ workoutId: "run" }],
+  });
+});
+
+it("defers when a candidate window lacks duration or has an uncheckable clock time", () => {
+  const missingDuration = simulateWeek({
+    ...base,
+    workouts: [workout("run", "run", friday)],
+    eligible: {
+      run: [{ date: friday, time: "08:00", latestFinishTime: "09:00" }],
+    },
+  });
+  expect(missingDuration.issues[0]?.reason).toMatch(/cannot be checked/);
+
+  const skippedFinish = simulateWeek({
+    ...base,
+    workouts: [
+      workout("run", "run", friday, { confirmedDurationSeconds: 7200 }),
+    ],
+    eligible: {
+      run: [{ date: "2027-03-14", time: "00:30", latestFinishTime: "02:30" }],
+    },
+  });
+  expect(skippedFinish.issues[0]?.reason).toMatch(/cannot be checked/);
+});
+
+it("defers overlapping same-day fixed commitments with confirmed durations", () => {
+  const date = friday;
+  const result = simulateWeek({
+    ...base,
+    workouts: [
+      workout("fixed-a", "run", date, {
+        fixed: true,
+        scheduled_time: "08:00",
+        confirmedDurationSeconds: 3600,
+      }),
+      workout("fixed-b", "bike", date, {
+        fixed: true,
+        scheduled_time: "08:30",
+        confirmedDurationSeconds: 1800,
+      }),
+    ],
+    eligible: {
+      "fixed-a": [slot(date, "08:00")],
+      "fixed-b": [slot(date, "08:30")],
+    },
+  });
+  expect(result.issues.some(({ reason }) => reason.includes("overlap"))).toBe(
+    true,
+  );
+});
+
 it("catches a half-hour clock repeat in the workout's planning timezone", () => {
   const timeZone = "Australia/Lord_Howe";
   const date = "2027-04-04";
@@ -314,4 +384,50 @@ it("catches a half-hour clock repeat in the workout's planning timezone", () => 
   expect(
     simulateWeek({ ...input, eligible: { run: [slot(date, "02:10")] } }).status,
   ).toBe("ready");
+});
+
+it("skips a short spring-forward window when another candidate fits", () => {
+  const sunday = "2027-03-14";
+  const result = simulateWeek({
+    ...base,
+    workouts: [
+      workout("run", "run", sunday, {
+        scheduled_time: "01:30",
+        confirmedDurationSeconds: 7200,
+      }),
+    ],
+    eligible: {
+      run: [
+        { date: sunday, time: "01:30", latestFinishTime: "03:30" },
+        { date: sunday, time: "04:00", latestFinishTime: "06:00" },
+      ],
+    },
+  });
+  expect(result.status).toBe("ready");
+  expect(result.placements).toEqual([
+    { workoutId: "run", date: sunday, time: "04:00", reason: "moved" },
+  ]);
+});
+
+it("detects overlapping elapsed intervals across a spring-forward gap", () => {
+  const sunday = "2027-03-14";
+  const result = simulateWeek({
+    ...base,
+    workouts: [
+      workout("run", "run", sunday, {
+        fixed: true,
+        scheduled_time: "01:30",
+        confirmedDurationSeconds: 7200,
+      }),
+      workout("bike", "bike", sunday, {
+        fixed: true,
+        scheduled_time: "04:00",
+        confirmedDurationSeconds: 1800,
+      }),
+    ],
+    eligible: { run: [slot(sunday, "01:30")], bike: [slot(sunday, "04:00")] },
+  });
+  expect(result.issues.some(({ reason }) => reason.includes("overlap"))).toBe(
+    true,
+  );
 });
