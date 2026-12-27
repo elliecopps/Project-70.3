@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/react-native";
+import { Body } from "../../components/ui/Screen";
 import { PlanProposalReview } from "./PlanProposalReview";
 import { PlanProposal } from "./planProposals";
 
@@ -72,6 +73,9 @@ it("applies a proposal only after explicit confirmation and refreshes the calend
 
   expect(mockApprove).toHaveBeenCalledWith(proposal.id);
   expect(mockReload).toHaveBeenCalledTimes(1);
+  await fireEvent.press(
+    await screen.findByRole("button", { name: "Show proposal history" }),
+  );
   expect(await screen.findByText("Week of 2027-03-08 · approved")).toBeTruthy();
 });
 
@@ -101,6 +105,9 @@ it("requires a rejection reason and leaves the calendar unchanged", async () => 
   expect(mockReject).toHaveBeenCalledWith(proposal.id, reason);
   expect(mockApprove).not.toHaveBeenCalled();
   expect(mockReload).not.toHaveBeenCalled();
+  await fireEvent.press(
+    await screen.findByRole("button", { name: "Show proposal history" }),
+  );
   expect(
     await screen.findByText(`Reason you declined: ${reason}`),
   ).toBeTruthy();
@@ -124,7 +131,59 @@ it("recovers an approved decision when its response was lost", async () => {
   await fireEvent.press(
     screen.getByRole("button", { name: "Refresh proposals" }),
   );
+  await fireEvent.press(
+    await screen.findByRole("button", { name: "Show proposal history" }),
+  );
   expect(await screen.findByText("Week of 2027-03-08 · approved")).toBeTruthy();
   expect(screen.getByRole("button", { name: "Review approval" })).toBeTruthy();
   expect(mockReload).toHaveBeenCalledTimes(1);
+});
+
+it("puts pending changes before the conversation and folds away older decisions", async () => {
+  mockLoad.mockResolvedValue([
+    {
+      ...proposal,
+      id: "historical",
+      status: "approved",
+      week_start: "2027-03-01",
+      changes: [
+        {
+          ...proposal.changes[0],
+          patch: { scheduled_date: "2027-03-12" },
+        },
+      ],
+    },
+    {
+      ...proposal,
+      changes: [
+        {
+          ...proposal.changes[0],
+          patch: { scheduled_time: null },
+        },
+      ],
+    },
+  ]);
+  await render(
+    <PlanProposalReview>
+      <Body>Current conversation</Body>
+    </PlanProposalReview>,
+  );
+  expect(await screen.findByText("Review week of 2027-03-08")).toBeTruthy();
+  expect(
+    screen.getByText("Proposed: 2027-03-11 · No set time · America/Chicago"),
+  ).toBeTruthy();
+  expect(screen.queryByText("Week of 2027-03-01 · approved")).toBeNull();
+  const headings = screen.getAllByText(/Review week of|Current conversation/);
+  expect(headings[0]).toHaveTextContent("Review week of 2027-03-08");
+  expect(headings[1]).toHaveTextContent("Current conversation");
+  await fireEvent.press(
+    screen.getByRole("button", { name: "Show proposal history" }),
+  );
+  expect(screen.getByText("Week of 2027-03-01 · approved")).toBeTruthy();
+  expect(
+    screen.getAllByText(/Original schedule: bike · 2027-03-11/),
+  ).toHaveLength(2);
+  expect(
+    screen.getByText("Proposed: 2027-03-12 · 09:00:00 · America/Chicago"),
+  ).toBeTruthy();
 });

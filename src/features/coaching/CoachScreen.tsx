@@ -1,4 +1,4 @@
-import { ReactNode, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Text, View } from "react-native";
 import { Action, Field, Notice } from "../../components/ui/Form";
 import { Body, Card, Screen } from "../../components/ui/Screen";
@@ -25,6 +25,7 @@ import { palette } from "../../components/ui/palette";
 import { AvailabilitySettings } from "../availability/AvailabilitySettings";
 import { mentionsWorkTrip } from "../availability/model";
 import { TrainingPositionCard } from "./TrainingPositionCard";
+import { PlanProposalReview } from "./PlanProposalReview";
 
 const emptyContext: CoachingContext = {
   experience_and_baseline: "",
@@ -53,10 +54,10 @@ const sourceLabels: Record<string, string> = {
 };
 
 export function CoachScreen({
-  weeklyReview,
+  weeklyReviewEnabled = false,
   availabilityEnabled = false,
 }: {
-  weeklyReview?: ReactNode;
+  weeklyReviewEnabled?: boolean;
   availabilityEnabled?: boolean;
 }) {
   const [consented, setConsented] = useState<boolean | undefined>(undefined);
@@ -67,6 +68,8 @@ export function CoachScreen({
   const [conversations, setConversations] = useState<CoachingConversation[]>(
     [],
   );
+  const [showSettings, setShowSettings] = useState(false);
+  const [recentConversationId, setRecentConversationId] = useState<string>();
   const [selected, setSelected] = useState<CoachingConversation | null>(null);
   const [messages, setMessages] = useState<CoachingMessage[]>([]);
   const [drafts, setDrafts] = useState<Partial<Record<string, string>>>({});
@@ -134,6 +137,7 @@ export function CoachScreen({
       setMessages([]);
       setTripSuggestion(null);
       setDrafts({});
+      setShowSettings(false);
     } catch (cause) {
       setError(
         cause instanceof Error ? cause.message : "Could not turn off coaching.",
@@ -156,6 +160,7 @@ export function CoachScreen({
       const conversation = await createConversation(topic);
       setConversations((current) => [conversation, ...current]);
       setSelected(conversation);
+      setRecentConversationId(conversation.id);
       setMessages([]);
     } catch (cause) {
       setError(
@@ -168,6 +173,7 @@ export function CoachScreen({
 
   async function open(conversation: CoachingConversation) {
     setSelected(conversation);
+    setRecentConversationId(conversation.id);
     setMessages([]);
     setError("");
     setSaving(true);
@@ -252,16 +258,12 @@ export function CoachScreen({
     }
   }
 
-  return (
-    <Screen title="Coach" demo={false}>
-      {weeklyReview}
-      <TrainingPositionCard />
-      {availabilityEnabled && (
-        <AvailabilitySettings
-          tripMessage={tripMessage}
-          clearTripMessage={() => setTripMessage(null)}
-        />
-      )}
+  const recentConversation =
+    conversations.find(({ id }) => id === recentConversationId) ??
+    conversations[0];
+
+  const coaching = (
+    <>
       {loading ? <Body>Loading your coaching settings…</Body> : null}
       {!loading && consented === false ? (
         <Card title="Private coaching, with your consent">
@@ -272,8 +274,8 @@ export function CoachScreen({
             for medical advice.
           </Body>
           <Body>
-            Enable AI coaching to continue. You can turn it off later; existing
-            conversations remain saved until you delete your account.
+            You can turn off AI coaching in Coach settings. Your saved
+            conversations remain available if you enable it again.
           </Body>
           <Action
             title={saving ? "Enabling…" : "Enable AI coaching"}
@@ -287,105 +289,43 @@ export function CoachScreen({
       ) : null}
       {!loading && consented === true ? (
         <>
-          <Card title="Your coaching context">
-            <Body>
-              Add details you want the coach to use across topics. Leave a field
-              blank when it does not apply. This is athlete-reported context,
-              not a measurement by the app.
-            </Body>
-            <Field
-              label="Experience and current baseline"
-              value={context.experience_and_baseline}
-              onChangeText={(value) =>
-                setContext((old) => ({
-                  ...old,
-                  experience_and_baseline: value,
-                }))
-              }
-              multiline
-              maxLength={2000}
-              textAlignVertical="top"
-              style={{ minHeight: 80 }}
-            />
-            <Field
-              label="Weekly availability and travel"
-              value={context.weekly_availability}
-              onChangeText={(value) =>
-                setContext((old) => ({ ...old, weekly_availability: value }))
-              }
-              multiline
-              maxLength={2000}
-              textAlignVertical="top"
-              style={{ minHeight: 80 }}
-            />
-            <Field
-              label="Equipment and facility access"
-              value={context.equipment_and_facility_access}
-              onChangeText={(value) =>
-                setContext((old) => ({
-                  ...old,
-                  equipment_and_facility_access: value,
-                }))
-              }
-              multiline
-              maxLength={2000}
-              textAlignVertical="top"
-              style={{ minHeight: 80 }}
-            />
-            <Field
-              label="Training preferences"
-              value={context.training_preferences}
-              onChangeText={(value) =>
-                setContext((old) => ({ ...old, training_preferences: value }))
-              }
-              multiline
-              maxLength={2000}
-              textAlignVertical="top"
-              style={{ minHeight: 80 }}
-            />
-            <Field
-              label="Recovery or movement constraints"
-              value={context.recovery_constraints}
-              onChangeText={(value) =>
-                setContext((old) => ({ ...old, recovery_constraints: value }))
-              }
-              multiline
-              maxLength={2000}
-              textAlignVertical="top"
-              style={{ minHeight: 80 }}
-            />
-            <Action
-              title={saving ? "Saving…" : "Save coaching context"}
-              onPress={() => void saveContext()}
-              disabled={saving}
-            />
-          </Card>
-          <Card title="Choose a coaching topic">
-            <Body>
-              Each topic keeps its own conversation. Relevant saved context and
-              recent training data are shared across topics.
-            </Body>
-            {topics.map((topic) => (
-              <Action
-                key={topic.key}
-                title={`Start ${topic.title}`}
-                onPress={() => void start(topic.key)}
-                disabled={saving}
-              />
-            ))}
-          </Card>
-          {conversations.length > 0 ? (
-            <Card title="Your conversations">
-              {conversations.map((conversation) => (
-                <Action
-                  key={conversation.id}
-                  title={`${conversation.title} · ${conversation.created_at.slice(0, 10)}`}
-                  onPress={() => void open(conversation)}
-                  disabled={saving}
-                />
-              ))}
-            </Card>
-          ) : null}
+          {!selected && (
+            <>
+              {recentConversation && (
+                <Card title="Continue coaching">
+                  <Action
+                    title={`Continue ${recentConversation.title} · ${recentConversation.created_at.slice(0, 10)}`}
+                    onPress={() => void open(recentConversation)}
+                    disabled={saving}
+                  />
+                </Card>
+              )}
+              <Card title="Choose a coaching topic">
+                {topics.map((topic) => (
+                  <Action
+                    key={topic.key}
+                    title={`Start ${topic.title}`}
+                    onPress={() => void start(topic.key)}
+                    disabled={saving}
+                  />
+                ))}
+              </Card>
+              {conversations.length > 1 && (
+                <Card title="Other conversations">
+                  {conversations
+                    .filter(({ id }) => id !== recentConversation?.id)
+                    .map((conversation) => (
+                      <Action
+                        key={conversation.id}
+                        title={`${conversation.title} · ${conversation.created_at.slice(0, 10)}`}
+                        onPress={() => void open(conversation)}
+                        disabled={saving}
+                      />
+                    ))}
+                </Card>
+              )}
+            </>
+          )}
           {selected ? (
             <Card title={selected.title}>
               <Action
@@ -403,21 +343,6 @@ export function CoachScreen({
                     {message.role === "user" ? "You" : "Coach"}
                   </Text>
                   <Body>{message.content}</Body>
-                  {message.role === "assistant" && message.provider_model ? (
-                    <Body>
-                      {message.provider_model} · {message.input_tokens} input /{" "}
-                      {message.output_tokens} output tokens
-                      {message.context_sources.length > 0
-                        ? ` · Context: ${[
-                            ...new Set(
-                              message.context_sources.map(
-                                (source) => sourceLabels[source.table],
-                              ),
-                            ),
-                          ].join(", ")}`
-                        : " · No profile or training records supplied"}
-                    </Body>
-                  ) : null}
                   {message.role === "user" &&
                   !messages.some(
                     (candidate) =>
@@ -462,20 +387,157 @@ export function CoachScreen({
               />
             </Card>
           ) : null}
-          <Card title="AI coaching control">
-            <Body>
-              Turning off coaching prevents new data from being sent to OpenAI.
-              It does not delete saved conversation history.
-            </Body>
-            <Action
-              title="Turn off AI coaching"
-              onPress={() => void disable()}
-              disabled={saving}
-            />
-          </Card>
+          <Action
+            title={showSettings ? "Hide Coach settings" : "Open Coach settings"}
+            onPress={() => setShowSettings(!showSettings)}
+            disabled={saving}
+          />
+          {showSettings && (
+            <>
+              <Card title="Your coaching context">
+                <Body>
+                  Add details you want the coach to use across topics. Leave a
+                  field blank when it does not apply. This is athlete-reported
+                  context, not a measurement by the app.
+                </Body>
+                <Field
+                  label="Experience and current baseline"
+                  value={context.experience_and_baseline}
+                  onChangeText={(value) =>
+                    setContext((old) => ({
+                      ...old,
+                      experience_and_baseline: value,
+                    }))
+                  }
+                  multiline
+                  maxLength={2000}
+                  textAlignVertical="top"
+                  style={{ minHeight: 80 }}
+                />
+                <Field
+                  label="Weekly availability and travel"
+                  value={context.weekly_availability}
+                  onChangeText={(value) =>
+                    setContext((old) => ({
+                      ...old,
+                      weekly_availability: value,
+                    }))
+                  }
+                  multiline
+                  maxLength={2000}
+                  textAlignVertical="top"
+                  style={{ minHeight: 80 }}
+                />
+                <Field
+                  label="Equipment and facility access"
+                  value={context.equipment_and_facility_access}
+                  onChangeText={(value) =>
+                    setContext((old) => ({
+                      ...old,
+                      equipment_and_facility_access: value,
+                    }))
+                  }
+                  multiline
+                  maxLength={2000}
+                  textAlignVertical="top"
+                  style={{ minHeight: 80 }}
+                />
+                <Field
+                  label="Training preferences"
+                  value={context.training_preferences}
+                  onChangeText={(value) =>
+                    setContext((old) => ({
+                      ...old,
+                      training_preferences: value,
+                    }))
+                  }
+                  multiline
+                  maxLength={2000}
+                  textAlignVertical="top"
+                  style={{ minHeight: 80 }}
+                />
+                <Field
+                  label="Recovery or movement constraints"
+                  value={context.recovery_constraints}
+                  onChangeText={(value) =>
+                    setContext((old) => ({
+                      ...old,
+                      recovery_constraints: value,
+                    }))
+                  }
+                  multiline
+                  maxLength={2000}
+                  textAlignVertical="top"
+                  style={{ minHeight: 80 }}
+                />
+                <Action
+                  title={saving ? "Saving…" : "Save coaching context"}
+                  onPress={() => void saveContext()}
+                  disabled={saving}
+                />
+              </Card>
+              {selected &&
+                messages.some(
+                  (message) =>
+                    message.role === "assistant" && message.provider_model,
+                ) && (
+                  <Card title="Reply details for this conversation">
+                    {messages
+                      .filter(
+                        (message) =>
+                          message.role === "assistant" &&
+                          message.provider_model,
+                      )
+                      .map((message) => (
+                        <Body key={message.id}>
+                          {message.provider_model} · {message.input_tokens}{" "}
+                          input / {message.output_tokens} output tokens
+                          {message.context_sources.length > 0
+                            ? ` · Context: ${[
+                                ...new Set(
+                                  message.context_sources.map(
+                                    (source) => sourceLabels[source.table],
+                                  ),
+                                ),
+                              ].join(", ")}`
+                            : " · No profile or training records supplied"}
+                        </Body>
+                      ))}
+                  </Card>
+                )}
+              <Card title="AI coaching control">
+                <Body>
+                  Turning off coaching prevents new data from being sent to
+                  OpenAI. It does not delete saved conversation history.
+                </Body>
+                <Action
+                  title="Turn off AI coaching"
+                  onPress={() => void disable()}
+                  disabled={saving}
+                />
+              </Card>
+            </>
+          )}
         </>
       ) : null}
       <Notice>{error}</Notice>
+    </>
+  );
+
+  return (
+    <Screen title="Coach" demo={false}>
+      {weeklyReviewEnabled ? (
+        <PlanProposalReview>{coaching}</PlanProposalReview>
+      ) : (
+        coaching
+      )}
+      <TrainingPositionCard />
+      {availabilityEnabled && (
+        <AvailabilitySettings
+          tripMessage={tripMessage}
+          clearTripMessage={() => setTripMessage(null)}
+        />
+      )}
     </Screen>
   );
 }
