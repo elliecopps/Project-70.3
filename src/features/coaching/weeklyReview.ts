@@ -37,6 +37,12 @@ export type WeeklyReviewInput = Readonly<{
   weeks: readonly WeeklyReviewWeek[];
 }>;
 
+export const weeklyReviewQuestions = {
+  repeatedFatigue:
+    "You reported unusual tiredness more than once. How has your recovery felt, and is anything affecting it?",
+  repeatedPaceMisses: "What context affected these pace target outcomes?",
+} as const;
+
 export type WeeklyReviewSignal = Readonly<{
   kind:
     | "session_status"
@@ -63,6 +69,7 @@ function consistentReports<T extends { id: string }>(
   const byId = new Map<string, T>();
   const conflicting = new Set<string>();
   for (const report of reports) {
+    if (!report.id.trim()) continue;
     const previous = byId.get(report.id);
     if (previous && value(previous) !== value(report))
       conflicting.add(report.id);
@@ -153,9 +160,7 @@ export function buildWeeklyReview(input: WeeklyReviewInput): WeeklyReview {
         summary: `Repeated athlete reports of unusual tiredness (${uniqueHighFatigue.length} distinct reports).`,
         evidenceIds: uniqueHighFatigue.map((report) => report.id),
       });
-      followUpQuestions.push(
-        "You reported unusual tiredness more than once. How has your recovery felt, and is anything affecting it?",
-      );
+      followUpQuestions.push(weeklyReviewQuestions.repeatedFatigue);
       prompts.push(
         "Review recovery and the surrounding training context before considering a plan change.",
       );
@@ -165,6 +170,16 @@ export function buildWeeklyReview(input: WeeklyReviewInput): WeeklyReview {
         weekStart: week.weekStart,
         summary: "One unusual tiredness report; repetition is not established.",
         evidenceIds: [uniqueHighFatigue[0].id],
+      });
+    } else if (fatigue.some((report) => report.status === "usual")) {
+      const usualReports = fatigue.filter(
+        (report) => report.status === "usual",
+      );
+      signals.push({
+        kind: "fatigue_report",
+        weekStart: week.weekStart,
+        summary: "Explicit reports did not mark unusual tiredness.",
+        evidenceIds: usualReports.map((report) => report.id),
       });
     }
 
@@ -182,9 +197,7 @@ export function buildWeeklyReview(input: WeeklyReviewInput): WeeklyReview {
         summary: `Repeated missed pace targets (${explicitMisses.length} distinct reports).`,
         evidenceIds: explicitMisses.map((pace) => pace.id),
       });
-      followUpQuestions.push(
-        "What context affected these pace target outcomes?",
-      );
+      followUpQuestions.push(weeklyReviewQuestions.repeatedPaceMisses);
       prompts.push(
         "Discuss the recorded pace outcomes and their context before drawing conclusions about progress.",
       );
