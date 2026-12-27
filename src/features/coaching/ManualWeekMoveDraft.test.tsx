@@ -5,7 +5,7 @@ const mockLoadContext = jest.fn();
 const mockDraft = jest.fn();
 jest.mock("./planProposals", () => ({
   loadWeeklyReviewContext: () => mockLoadContext(),
-  draftManualMoveProposal: (...args: unknown[]) => mockDraft(...args),
+  draftManualWeekProposal: (...args: unknown[]) => mockDraft(...args),
 }));
 jest.mock("../account/AccountProvider", () => ({
   useAccount: () => ({ session: { user: { id: "athlete" } } }),
@@ -63,6 +63,9 @@ it("previews an athlete-selected move as a pending proposal without changing the
     screen.getByLabelText("New local time (HH:MM, optional)"),
     "10:30",
   );
+  await fireEvent.press(
+    screen.getByRole("button", { name: "Add move to proposal" }),
+  );
   expect(screen.getByText(/Before: 2027-03-11 · 09:00:00.123456/)).toBeTruthy();
   expect(screen.getByText(/After: 2027-03-12 · 10:30/)).toBeTruthy();
   await fireEvent.press(
@@ -70,9 +73,14 @@ it("previews an athlete-selected move as a pending proposal without changing the
   );
 
   expect(mockDraft).toHaveBeenCalledWith(
-    candidate,
-    "2027-03-12",
-    "10:30",
+    [candidate],
+    [
+      {
+        sessionId: "workout",
+        scheduledDate: "2027-03-12",
+        scheduledTime: "10:30",
+      },
+    ],
     expect.any(String),
   );
   expect(onDraft).toHaveBeenCalledTimes(1);
@@ -95,12 +103,159 @@ it("preserves the exact existing seconds when moving only the date", async () =>
     "2027-03-12",
   );
   await fireEvent.press(
+    screen.getByRole("button", { name: "Add move to proposal" }),
+  );
+  await fireEvent.press(
     screen.getByRole("button", { name: "Save proposal for review" }),
   );
   expect(mockDraft).toHaveBeenCalledWith(
-    candidate,
+    [candidate],
+    [
+      {
+        sessionId: "workout",
+        scheduledDate: "2027-03-12",
+        scheduledTime: "09:00:00.123456",
+      },
+    ],
+    expect.any(String),
+  );
+});
+
+it("stages distinct moves, previews them, and saves one batch", async () => {
+  const second = {
+    ...candidate,
+    id: "workout-2",
+    title: "Swim",
+    scheduled_date: "2027-03-13",
+    scheduled_time: null,
+  };
+  mockLoadContext.mockResolvedValue({
+    today: "2027-03-07",
+    timeZone: "America/Chicago",
+    candidates: [candidate, second],
+  });
+  mockDraft.mockResolvedValue(undefined);
+  await render(
+    <ManualWeekMoveDraft
+      hasPendingProposal={false}
+      onDraft={jest.fn()}
+      onReconcile={jest.fn().mockResolvedValue(false)}
+    />,
+  );
+  await fireEvent.press(
+    await screen.findByRole("button", { name: /Easy ride/ }),
+  );
+  await fireEvent.changeText(
+    screen.getByLabelText("New local date (YYYY-MM-DD)"),
     "2027-03-12",
-    "09:00:00.123456",
+  );
+  await fireEvent.press(
+    screen.getByRole("button", { name: "Add move to proposal" }),
+  );
+  await fireEvent.press(screen.getByRole("button", { name: /Swim/ }));
+  await fireEvent.changeText(
+    screen.getByLabelText("New local date (YYYY-MM-DD)"),
+    "2027-03-14",
+  );
+  await fireEvent.press(
+    screen.getByRole("button", { name: "Add move to proposal" }),
+  );
+  expect(screen.getByText(/Proposal preview · 2 moves/)).toBeTruthy();
+  await fireEvent.press(
+    screen.getByRole("button", { name: "Save proposal for review" }),
+  );
+  expect(mockDraft).toHaveBeenCalledWith(
+    [candidate, second],
+    [
+      {
+        sessionId: "workout",
+        scheduledDate: "2027-03-12",
+        scheduledTime: "09:00:00.123456",
+      },
+      {
+        sessionId: "workout-2",
+        scheduledDate: "2027-03-14",
+        scheduledTime: null,
+      },
+    ],
+    expect.any(String),
+  );
+});
+
+it("keeps staged snapshots for submission and lets the athlete remove a newly ineligible row", async () => {
+  mockDraft.mockResolvedValue(undefined);
+  const rendered = await render(
+    <ManualWeekMoveDraft
+      hasPendingProposal={false}
+      onDraft={jest.fn()}
+      onReconcile={jest.fn().mockResolvedValue(false)}
+    />,
+  );
+  await fireEvent.press(
+    await screen.findByRole("button", { name: /Easy ride/ }),
+  );
+  await fireEvent.changeText(
+    screen.getByLabelText("New local date (YYYY-MM-DD)"),
+    "2027-03-12",
+  );
+  await fireEvent.press(
+    screen.getByRole("button", { name: "Add move to proposal" }),
+  );
+
+  mockPlanner.mockReturnValue({
+    activities: [{ planned_session_id: candidate.id }],
+    loading: false,
+    error: "",
+  });
+  await rendered.rerender(
+    <ManualWeekMoveDraft
+      hasPendingProposal={false}
+      onDraft={jest.fn()}
+      onReconcile={jest.fn().mockResolvedValue(false)}
+    />,
+  );
+  expect(
+    screen.getByText(/This staged workout is no longer eligible/),
+  ).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Edit move" })).toBeDisabled();
+  expect(
+    screen.getByRole("button", { name: "Save proposal for review" }),
+  ).toBeDisabled();
+  await fireEvent.press(screen.getByRole("button", { name: "Remove move" }));
+  expect(screen.queryByText(/Proposal preview/)).toBeNull();
+});
+
+it("submits the original ReviewCandidate snapshot captured when staged", async () => {
+  mockDraft.mockResolvedValue(undefined);
+  await render(
+    <ManualWeekMoveDraft
+      hasPendingProposal={false}
+      onDraft={jest.fn()}
+      onReconcile={jest.fn().mockResolvedValue(false)}
+    />,
+  );
+  await fireEvent.press(
+    await screen.findByRole("button", { name: /Easy ride/ }),
+  );
+  await fireEvent.changeText(
+    screen.getByLabelText("New local date (YYYY-MM-DD)"),
+    "2027-03-12",
+  );
+  await fireEvent.press(
+    screen.getByRole("button", { name: "Add move to proposal" }),
+  );
+  await fireEvent.press(
+    screen.getByRole("button", { name: "Save proposal for review" }),
+  );
+  expect(mockDraft).toHaveBeenCalledWith(
+    [candidate],
+    [
+      {
+        sessionId: "workout",
+        scheduledDate: "2027-03-12",
+        scheduledTime: "09:00:00.123456",
+      },
+    ],
     expect.any(String),
   );
 });
@@ -121,7 +276,7 @@ it("rejects a date outside the selected workout week before saving", async () =>
     "2027-03-15",
   );
   await fireEvent.press(
-    screen.getByRole("button", { name: "Save proposal for review" }),
+    screen.getByRole("button", { name: "Add move to proposal" }),
   );
   expect(
     await screen.findByText(/future date in the selected workout's week/),
@@ -141,10 +296,10 @@ it("requires a real date or time change", async () => {
     await screen.findByRole("button", { name: /Easy ride/ }),
   );
   await fireEvent.press(
-    screen.getByRole("button", { name: "Save proposal for review" }),
+    screen.getByRole("button", { name: "Add move to proposal" }),
   );
   expect(
-    await screen.findByText(/different date or time before saving/),
+    await screen.findByText(/different date or time before adding/),
   ).toBeTruthy();
   expect(mockDraft).not.toHaveBeenCalled();
 });
@@ -167,19 +322,20 @@ it("reconciles an uncertain save while retaining the entered move", async () => 
     "2027-03-12",
   );
   await fireEvent.press(
+    screen.getByRole("button", { name: "Add move to proposal" }),
+  );
+  await fireEvent.press(
     screen.getByRole("button", { name: "Save proposal for review" }),
   );
 
-  expect(
-    await screen.findByLabelText("New local date (YYYY-MM-DD)"),
-  ).toHaveProp("value", "2027-03-12");
+  expect(screen.getByText(/After: 2027-03-12/)).toBeTruthy();
   expect(onReconcile).toHaveBeenCalledTimes(1);
   expect(
     screen.getByRole("button", { name: "Save proposal for review" }),
   ).toBeEnabled();
   expect(
     screen.getByText(
-      /No pending proposal was found. Your entered move is still here/,
+      /No pending proposal was found. Your staged moves are still here/,
     ),
   ).toBeTruthy();
 });
@@ -207,6 +363,9 @@ it("reloads activities and candidate sessions when the server says a workout is 
   await fireEvent.changeText(
     screen.getByLabelText("New local date (YYYY-MM-DD)"),
     "2027-03-12",
+  );
+  await fireEvent.press(
+    screen.getByRole("button", { name: "Add move to proposal" }),
   );
   await fireEvent.press(
     screen.getByRole("button", { name: "Save proposal for review" }),

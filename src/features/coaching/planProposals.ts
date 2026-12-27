@@ -103,40 +103,68 @@ export async function loadWeeklyReviewContext() {
   return { timeZone, today, candidates };
 }
 
-/** Persist one athlete-selected move for review. This does not change a session. */
-export async function draftManualMoveProposal(
-  candidate: ReviewCandidate,
-  scheduledDate: string,
-  scheduledTime: string | null,
+/** Persist a batch of athlete-selected moves as one reviewable proposal. */
+export async function draftManualWeekProposal(
+  candidates: ReviewCandidate[],
+  moves: {
+    sessionId: string;
+    scheduledDate: string;
+    scheduledTime: string | null;
+  }[],
   requestId: string,
 ) {
-  const date = localDateSchema.parse(scheduledDate);
-  const time =
-    scheduledTime === null ? null : databaseTimeSchema.parse(scheduledTime);
-  const weekStart = mondayOf(candidate.scheduled_date);
-  const today = todayInZone(candidate.time_zone);
+  if (candidates.length === 0 || moves.length === 0)
+    throw new Error("Add at least one move.");
+  if (moves.length > 14 || candidates.length !== moves.length)
+    throw new Error("A proposal can include up to 14 matching moves.");
+  const plan = candidates[0].plan;
+  const weekStart = mondayOf(candidates[0].scheduled_date);
+  const byId = new Map(
+    candidates.map((candidate) => [candidate.id, candidate]),
+  );
   if (
-    date <= today ||
-    date < weekStart ||
-    date >= shiftDate(weekStart, 7) ||
-    (date === candidate.scheduled_date && time === candidate.scheduled_time)
+    candidates.some(
+      (item) =>
+        item.plan.id !== plan.id || mondayOf(item.scheduled_date) !== weekStart,
+    )
   ) {
-    throw new Error(
-      "Choose a different future date or time in this workout's week.",
-    );
+    throw new Error("Moves must belong to one plan and week.");
   }
-  const { error } = await backend().rpc("draft_manual_schedule_proposal", {
-    p_request_id: requestId,
-    p_plan_id: candidate.plan.id,
-    p_base_version: candidate.plan.version,
-    p_session_id: candidate.id,
-    p_expected_updated_at: candidate.updated_at,
-    p_scheduled_date: date,
-    p_scheduled_time: time,
+  const seen = new Set<string>();
+  const changes = moves.map((move) => {
+    const candidate = byId.get(move.sessionId);
+    if (!candidate || seen.has(move.sessionId))
+      throw new Error("Each workout can be moved once.");
+    seen.add(move.sessionId);
+    const date = localDateSchema.parse(move.scheduledDate);
+    const time =
+      move.scheduledTime === null
+        ? null
+        : databaseTimeSchema.parse(move.scheduledTime);
+    if (
+      date <= todayInZone(candidate.time_zone) ||
+      date < weekStart ||
+      date >= shiftDate(weekStart, 7) ||
+      (date === candidate.scheduled_date && time === candidate.scheduled_time)
+    ) {
+      throw new Error(
+        "Choose a different future date or time in this workout's week.",
+      );
+    }
+    return {
+      session_id: candidate.id,
+      expected_updated_at: candidate.updated_at,
+      scheduled_date: date,
+      scheduled_time: time,
+    };
   });
-  if (error) {
-    throw error;
-  }
+  const { error } = await backend().rpc("draft_manual_week_proposal", {
+    p_request_id: requestId,
+    p_plan_id: plan.id,
+    p_base_version: plan.version,
+    p_changes: changes,
+  });
+  if (error) throw error;
 }
 
 export async function draftRecoveryProposal(
