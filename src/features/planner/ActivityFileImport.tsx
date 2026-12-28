@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { Text } from "react-native";
+import { palette } from "../../components/ui/palette";
 import * as DocumentPicker from "expo-document-picker";
 import { Action, Notice } from "../../components/ui/Form";
 import { Body, Card } from "../../components/ui/Screen";
@@ -25,6 +27,7 @@ export function ActivityFileImport() {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [receiptActivityId, setReceiptActivityId] = useState<string>();
+  const [receiptOpen, setReceiptOpen] = useState(false);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [feedbackSaved, setFeedbackSaved] = useState(false);
   const receiptActivity = activities.find(({ id }) => id === receiptActivityId);
@@ -61,6 +64,7 @@ export function ActivityFileImport() {
       if (result.canceled) return;
       setSummary(null);
       setReceiptActivityId(undefined);
+      setReceiptOpen(false);
       setFeedbackSaved(false);
       setFeedbackOpen(false);
       setSummary(await readActivityFile(result.assets[0]));
@@ -100,7 +104,8 @@ export function ActivityFileImport() {
       });
       const { activity, outcome } = await recordImportedActivity(input);
       setActivity(activity);
-      if (outcome !== "conflict") setReceiptActivityId(activity.id);
+      setReceiptActivityId(activity.id);
+      setReceiptOpen(false);
       setSummary(null);
       setSelectedSessionId(null);
       const destination = activity.planned_session_id
@@ -121,6 +126,8 @@ export function ActivityFileImport() {
     } catch (error) {
       if (error instanceof ImportedActivityLinkError) {
         setActivity(error.activity);
+        setReceiptActivityId(error.activity.id);
+        setReceiptOpen(false);
         setPendingMatch({
           activity: error.activity,
           sessionId: error.sessionId,
@@ -156,6 +163,7 @@ export function ActivityFileImport() {
       setSelectedSessionId(null);
       setPendingMatch(null);
       setReceiptActivityId(activity.id);
+      setReceiptOpen(false);
       setMessage(
         `Activity linked to ${session?.title ?? "the planned workout"} in Calendar and saved in Progress.`,
       );
@@ -204,7 +212,7 @@ export function ActivityFileImport() {
                 matches.map((session) => (
                   <Action
                     key={session.id}
-                    title={`${session.title} · ${session.scheduled_date}${session.scheduled_time ? ` ${session.scheduled_time.slice(0, 5)}` : ""} · ${session.time_zone}`}
+                    title={`${session.title} · ${session.scheduled_date}`}
                     selected={selectedSessionId === session.id}
                     onPress={() => setSelectedSessionId(session.id)}
                     disabled={busy}
@@ -268,6 +276,41 @@ export function ActivityFileImport() {
       )}
       <Notice>{message}</Notice>
       {feedbackSaved && <Notice>Workout feedback saved.</Notice>}
+      {receiptActivity ? (
+        <>
+          <Text
+            accessibilityRole="header"
+            style={{ color: palette.ink, fontSize: 16, fontWeight: "700" }}
+          >
+            Import receipt · saved in Progress
+          </Text>
+          <Body>
+            {receiptActivity.sport} ·{" "}
+            {new Date(receiptActivity.started_at).toLocaleString(undefined, {
+              weekday: "short",
+              month: "short",
+              day: "numeric",
+              hour: "numeric",
+              minute: "2-digit",
+              timeZone: receiptActivity.time_zone,
+            })}{" "}
+            · {Math.round(receiptActivity.elapsed_seconds / 60)} min
+          </Body>
+          <Action
+            title={
+              receiptOpen ? "Close activity details" : "View saved activity"
+            }
+            variant="secondary"
+            onPress={() => setReceiptOpen((open) => !open)}
+          />
+          {receiptOpen ? (
+            <ActivityRecord
+              key={receiptActivity.id}
+              activity={receiptActivity}
+            />
+          ) : null}
+        </>
+      ) : null}
       {!summary && receiptActivity && (
         <Action
           title="Add feedback for imported activity"

@@ -30,6 +30,9 @@ export function usePlanner() {
   if (!value) throw new Error("Planner provider missing");
   return value;
 }
+export function useOptionalPlanner() {
+  return useContext(Context);
+}
 export function PlannerProvider({ children }: { children: ReactNode }) {
   const [data, setData] = useState<Data>({
     sessions: [],

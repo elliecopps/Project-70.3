@@ -42,11 +42,17 @@ beforeEach(() => {
   (loadFuelingRehearsal as jest.Mock).mockResolvedValue(null);
 });
 
+async function openEditor() {
+  const action =
+    screen.queryByRole("button", { name: "Set up fueling rehearsal" }) ??
+    screen.queryByRole("button", { name: "Review fueling rehearsal" });
+  if (action) await fireEvent.press(action);
+}
+
 it("starts blank and leaves blank or invalid planned servings unknown", async () => {
   await render(<FuelingRehearsal />);
-  expect(
-    screen.getByText(/overall planned: 0 g known; consumed: 0 g known/),
-  ).toBeTruthy();
+  expect(screen.getByText("No saved rehearsal yet")).toBeTruthy();
+  await openEditor();
   const loadExample = screen.getByRole("button", {
     name: "Load fictional example",
   });
@@ -96,6 +102,7 @@ it("starts blank and leaves blank or invalid planned servings unknown", async ()
 
 it("clears old label and consumption details when renaming an existing product", async () => {
   await render(<FuelingRehearsal />);
+  await openEditor();
   await fireEvent.press(
     screen.getByRole("button", { name: "Load fictional example" }),
   );
@@ -136,6 +143,7 @@ it("clears old label and consumption details when renaming an existing product",
 
 it("shows per-segment estimates for only segments with entries", async () => {
   await render(<FuelingRehearsal />);
+  await openEditor();
   await fireEvent.press(
     screen.getByRole("button", { name: "Load fictional example" }),
   );
@@ -157,6 +165,7 @@ it("restores a saved rehearsal, distinguishes current from edits, and explicitly
     items: [{ ...savedRecord.items[0], plannedServings: "3" }],
   });
   await render(<FuelingRehearsal />);
+  await openEditor();
   expect(await screen.findByText("Saved rehearsal · current")).toBeTruthy();
   expect(screen.getByLabelText("Planned servings").props.value).toBe("2");
   await fireEvent.changeText(screen.getByLabelText("Planned servings"), "3");
@@ -173,6 +182,7 @@ it("restores a saved rehearsal, distinguishes current from edits, and explicitly
 
 it("rejects invalid numeric drafts locally without entering save recovery", async () => {
   await render(<FuelingRehearsal />);
+  await openEditor();
   await fireEvent.press(screen.getByRole("button", { name: "Add product" }));
   await fireEvent.changeText(screen.getByLabelText("Product"), "Mix");
   await fireEvent.changeText(screen.getByLabelText("Planned servings"), "bad");
@@ -201,6 +211,7 @@ it("keeps raw edits after an uncertain save and confirms them through a saved-ve
       : null,
   );
   await render(<FuelingRehearsal />);
+  await openEditor();
   await screen.findByText("No saved rehearsal yet");
   await fireEvent.press(screen.getByRole("button", { name: "Add product" }));
   await fireEvent.changeText(screen.getByLabelText("Product"), "Drink mix ");
@@ -232,6 +243,7 @@ it("allows a first-save retry when recovery confirms that no row was committed",
       ],
     });
   await render(<FuelingRehearsal />);
+  await openEditor();
   await screen.findByText("No saved rehearsal yet");
   await fireEvent.press(screen.getByRole("button", { name: "Add product" }));
   await fireEvent.changeText(screen.getByLabelText("Product"), "Drink mix");
@@ -268,6 +280,7 @@ it("allows a first-save retry when recovery confirms that no row was committed",
 
 it("keeps the fictional example local until the athlete starts their own rehearsal", async () => {
   await render(<FuelingRehearsal />);
+  await openEditor();
   await screen.findByText("No saved rehearsal yet");
   await fireEvent.press(
     screen.getByRole("button", { name: "Load fictional example" }),
@@ -285,10 +298,13 @@ it("restores an existing rehearsal after an initial read failure without treatin
     .mockRejectedValueOnce(new Error("Could not load"))
     .mockResolvedValueOnce(savedRecord);
   await render(<FuelingRehearsal />);
+  await screen.findAllByText("Could not load");
+  await openEditor();
   await fireEvent.press(
     await screen.findByRole("button", { name: "Check saved version" }),
   );
   expect(await screen.findByText("Saved rehearsal · current")).toBeTruthy();
+  await openEditor();
   expect(screen.getByLabelText("Planned servings").props.value).toBe("2");
   expect(screen.queryByRole("button", { name: "Keep my edits" })).toBeNull();
 });

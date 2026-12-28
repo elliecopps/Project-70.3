@@ -19,6 +19,10 @@ jest.mock("./repository", () => ({
 jest.mock("../../lib/supabase", () => ({
   backendConfig: { mode: "connected" },
 }));
+jest.mock("./fuelingRepository", () => ({
+  loadFuelingRehearsal: jest.fn().mockResolvedValue(null),
+  saveFuelingRehearsal: jest.fn(),
+}));
 
 const item = {
   id: "71000000-0000-4000-8000-000000000001",
@@ -82,6 +86,9 @@ it("keeps entered values and reports a save failure", async () => {
   );
   await render(<PantryScreen />);
   await screen.findByText("No pantry items yet. Add one above.");
+  await fireEvent.press(
+    screen.getByRole("button", { name: "Add inventory item" }),
+  );
   await fireEvent.changeText(screen.getByLabelText("Item name"), "Lentils");
   await fireEvent.press(screen.getByRole("button", { name: "Add item" }));
   expect(
@@ -117,6 +124,9 @@ it("keeps a draft and blocks writes until initial inventory loads", async () => 
   );
   (savePantryItem as jest.Mock).mockResolvedValue(item);
   await render(<PantryScreen />);
+  await fireEvent.press(
+    screen.getByRole("button", { name: "Add inventory item" }),
+  );
   await fireEvent.changeText(screen.getByLabelText("Item name"), "Oats");
   expect(screen.getByRole("button", { name: "Add item" })).toBeDisabled();
   expect(savePantryItem).not.toHaveBeenCalled();
