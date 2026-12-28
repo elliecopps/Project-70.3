@@ -1,5 +1,5 @@
 begin;
-select plan(15);
+select plan(17);
 select set_config('test.batch_week',(date_trunc('week',current_date)::date + 7)::text,true);
 
 insert into auth.users(id,email) values
@@ -39,6 +39,15 @@ select is((select jsonb_array_length(changes) from public.plan_proposals where i
 select is((select changes->0->'patch' from public.plan_proposals where id=current_setting('test.batch_proposal')::uuid),
   jsonb_build_object('scheduled_date',current_setting('test.batch_week')::date + 1),'proposal persistence strips legacy start times');
 select is((select count(*) from public.plan_proposals where status='pending'),1::bigint,'batch proposal is pending');
+select throws_ok($$select public.draft_manual_schedule_proposal('fixture-batch-good','17000000-0000-4000-8000-000000000003',1,
+  '17000000-0000-4000-8000-000000000004',current_setting('test.batch_snapshot1')::timestamptz,
+  current_setting('test.batch_week')::date+1,null)$$,
+  '22023',null,'single-session requests cannot replay a whole batch receipt');
+select throws_ok($$insert into public.plan_proposals(user_id,training_plan_id,week_start,base_plan_version,reason,explanation,changes)
+  values ('17000000-0000-4000-8000-000000000001','17000000-0000-4000-8000-000000000003',
+    current_setting('test.batch_week')::date,1,'Legacy fixture','Try a retired clock patch',
+    '[{"session_id":"17000000-0000-4000-8000-000000000004","patch":{"scheduled_time":"10:00"}}]')$$,
+  '22023',null,'a time-only patch cannot create a proposal');
 select is(public.draft_manual_week_proposal('fixture-batch-good','17000000-0000-4000-8000-000000000003',1,
   jsonb_build_array(
     jsonb_build_object('session_id','17000000-0000-4000-8000-000000000005','expected_updated_at',current_setting('test.batch_snapshot2'),'scheduled_date',current_setting('test.batch_week')::date+3,'scheduled_time','10:00'),

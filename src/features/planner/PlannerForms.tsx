@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Body, Card } from "../../components/ui/Screen";
 import { Action, Field, Notice } from "../../components/ui/Form";
 import { friendlyError } from "../account/model";
+import { useProfileTrainingSettings } from "../account/ProfileContext";
 import { usePlanner } from "./PlannerProvider";
 import { addWorkout, importPlan, saveGoal } from "./repository";
 import { Goal, parsePlan, PlanImport, SessionRow, todayInZone } from "./schema";
@@ -52,11 +53,18 @@ export function GoalForm({ goal }: { goal: Goal | null }) {
     </Card>
   );
 }
-export function WorkoutForm({ onSaved }: { onSaved: (s: SessionRow) => void }) {
+export function WorkoutForm({
+  onSaved,
+  initialDate,
+}: {
+  onSaved: (s: SessionRow) => void;
+  initialDate?: string;
+}) {
+  const trainingZone = useProfileTrainingSettings()?.time_zone ?? zone();
   const [title, setTitle] = useState("");
   const [sport, setSport] = useState("swim");
-  const [date, setDate] = useState(todayInZone(zone()));
-  const [timeZone, setTimeZone] = useState(zone());
+  const [date, setDate] = useState(initialDate ?? todayInZone(trainingZone));
+  const [timeZone, setTimeZone] = useState(trainingZone);
   const [instructions, setInstructions] = useState("");
   const [minutes, setMinutes] = useState("");
   const [distance, setDistance] = useState("");

@@ -40,10 +40,15 @@ create function public.draft_manual_week_proposal(
 )
 returns uuid language plpgsql security definer set search_path = '' as $$
 declare
+  athlete uuid := (select auth.uid());
   normalized jsonb := '[]'::jsonb;
   item jsonb;
   existing public.plan_proposals;
 begin
+  if athlete is null then raise exception 'Sign in to draft a proposal' using errcode = '42501'; end if;
+  if p_request_id is null or p_request_id !~ '^[a-z0-9-]{12,100}$' then
+    raise exception 'Invalid request ID' using errcode = '22023';
+  end if;
   if p_changes is null or jsonb_typeof(p_changes) <> 'array'
     or jsonb_array_length(p_changes) not between 1 and 14 then
     raise exception 'Changes must contain 1 to 14 workouts' using errcode = '22023';
@@ -78,10 +83,13 @@ begin
   if exists (
     select 1 from jsonb_array_elements(normalized) with ordinality a(value, ordinal)
     join jsonb_array_elements(normalized) with ordinality b(value, ordinal)
-      on a.value->>'session_id' = b.value->>'session_id' and a.ordinal < b.ordinal
+      on (a.value->>'session_id')::uuid = (b.value->>'session_id')::uuid and a.ordinal < b.ordinal
   ) then raise exception 'Duplicate session targets' using errcode = '22023'; end if;
+  -- Serialize receipt lookup with both old and new submissions on this plan.
+  perform id from public.training_plans where id = p_plan_id and user_id = athlete for update;
+  if not found then raise exception 'Active training plan not found' using errcode = 'P0002'; end if;
   select * into existing from public.plan_proposals
-  where user_id = (select auth.uid()) and manual_request_id = p_request_id;
+  where user_id = athlete and manual_request_id = p_request_id;
   if found then
     if existing.training_plan_id = p_plan_id and existing.base_plan_version = p_base_version
       and jsonb_array_length(existing.changes) = jsonb_array_length(normalized)
@@ -91,7 +99,7 @@ begin
           select 1 from jsonb_array_elements(existing.changes) saved(value)
           where (saved.value->>'session_id')::uuid = (submitted.value->>'session_id')::uuid
             and (saved.value->>'expected_updated_at')::timestamptz = (submitted.value->>'expected_updated_at')::timestamptz
-            and saved.value->'patch' = jsonb_build_object('scheduled_date', submitted.value->'scheduled_date')
+            and ((saved.value->'patch') - 'scheduled_time') = jsonb_build_object('scheduled_date', submitted.value->'scheduled_date')
         )
       ) then return existing.id; end if;
     raise exception 'Request details changed' using errcode = '22023';
@@ -129,10 +137,13 @@ begin
   end if;
   if p_scheduled_date is null then raise exception 'Choose a destination date' using errcode = '22023'; end if;
   date_patch := jsonb_build_object('scheduled_date', p_scheduled_date);
+  select * into plan from public.training_plans where id = p_plan_id and user_id = athlete for update;
+  if not found then raise exception 'Active training plan not found' using errcode = 'P0002'; end if;
   select * into existing from public.plan_proposals
   where user_id = athlete and manual_request_id = p_request_id;
   if found then
     if existing.training_plan_id = p_plan_id and existing.base_plan_version = p_base_version
+      and jsonb_array_length(existing.changes) = 1
       and existing.changes->0->>'session_id' = p_session_id::text
       and ((existing.changes->0->'patch') - 'scheduled_time'::text) = date_patch
       and (existing.changes->0->>'expected_updated_at')::timestamptz = p_expected_updated_at then
@@ -140,8 +151,6 @@ begin
     end if;
     raise exception 'Request details changed' using errcode = '22023';
   end if;
-  select * into plan from public.training_plans where id = p_plan_id and user_id = athlete for update;
-  if not found then raise exception 'Active training plan not found' using errcode = 'P0002'; end if;
   if plan.status <> 'active' or plan.version is distinct from p_base_version then
     raise exception 'Training plan changed; refresh before drafting' using errcode = '40001';
   end if;
@@ -179,6 +188,14 @@ $$;
 create function private.clear_proposal_patch_times()
 returns trigger language plpgsql set search_path = '' as $$
 begin
+  if exists (
+    select 1 from jsonb_array_elements(new.changes) change(value)
+    where ((change.value->'patch') - 'scheduled_time') = '{}'::jsonb
+      or (not ((change.value->'patch') ? 'status')
+        and (change.value->'patch'->>'scheduled_date') = (change.value->'source_snapshot'->>'scheduled_date'))
+  ) then
+    raise exception 'Choose a different day to move a workout' using errcode = '22023';
+  end if;
   select coalesce(jsonb_agg(
     jsonb_set(change.value, '{patch}', (change.value->'patch') - 'scheduled_time')
     order by change.ordinality

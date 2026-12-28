@@ -1,5 +1,7 @@
 # ADR 0006 — Date-only planned workouts
 
+Date: 2026-12-28
+
 ## Context
 
 Athletes schedule workouts by local calendar day. A planned start clock caused
@@ -23,6 +25,10 @@ duplicate review uses date, sport, and timezone and remains a warning so the
 athlete can append intentional same-day sessions.
 
 ## Consequences
+
+Hiding the time in the app alone would leave the server accepting timed work.
+Apply the migration before deploying the updated app. Previously imported plans
+can be retried exactly. Fingerprints for new imports ignore the retired time.
 
 The app reads legacy schedule values during rollout but writes `null`; deployed
 clients can keep using the old function signatures until they are retired. The
