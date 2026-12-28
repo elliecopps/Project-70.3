@@ -5,7 +5,6 @@ import { useAccount } from "../account/AccountProvider";
 import { usePlanner } from "../planner/PlannerProvider";
 import {
   localDateSchema,
-  localTimeSchema,
   mondayOf,
   shiftDate,
   todayInZone,
@@ -20,7 +19,6 @@ type ReviewContext = Awaited<ReturnType<typeof loadWeeklyReviewContext>>;
 type Move = {
   sessionId: string;
   scheduledDate: string;
-  scheduledTime: string | null;
   candidate: ReviewCandidate;
 };
 function createManualRequestId() {
@@ -49,7 +47,6 @@ export function ManualWeekMoveDraft({
   const [moves, setMoves] = useState<Move[]>([]);
   const [selectedId, setSelectedId] = useState("");
   const [date, setDate] = useState("");
-  const [time, setTime] = useState("");
   const [editing, setEditing] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
@@ -98,22 +95,14 @@ export function ManualWeekMoveDraft({
     const existing = moves.find((move) => move.sessionId === candidate.id);
     setSelectedId(candidate.id);
     setDate(existing?.scheduledDate ?? candidate.scheduled_date);
-    setTime(
-      existing
-        ? (existing.scheduledTime?.slice(0, 5) ?? "")
-        : (candidate.scheduled_time?.slice(0, 5) ?? ""),
-    );
     setEditing(true);
     setError("");
   }
   function stageMove() {
     if (!selected) return;
     const parsedDate = localDateSchema.safeParse(date);
-    const enteredTime = time === "" ? null : localTimeSchema.safeParse(time);
-    if (!parsedDate.success || (enteredTime !== null && !enteredTime.success)) {
-      setError(
-        "Enter a valid local date (YYYY-MM-DD) and time (HH:MM), or leave time unset.",
-      );
+    if (!parsedDate.success) {
+      setError("Enter a valid date (YYYY-MM-DD).");
       return;
     }
     const weekStart = mondayOf(selected.scheduled_date);
@@ -125,17 +114,8 @@ export function ManualWeekMoveDraft({
       setError("Choose a future date in the selected workout's week.");
       return;
     }
-    const chosenTime =
-      enteredTime === null
-        ? null
-        : enteredTime.data === selected.scheduled_time?.slice(0, 5)
-          ? selected.scheduled_time
-          : enteredTime.data;
-    if (
-      parsedDate.data === selected.scheduled_date &&
-      chosenTime === selected.scheduled_time
-    ) {
-      setError("Choose a different date or time before adding this move.");
+    if (parsedDate.data === selected.scheduled_date) {
+      setError("Choose a different day before adding this move.");
       return;
     }
     setMoves((current) => [
@@ -143,7 +123,6 @@ export function ManualWeekMoveDraft({
       {
         sessionId: selected.id,
         scheduledDate: parsedDate.data,
-        scheduledTime: chosenTime,
         candidate: selected,
       },
     ]);
@@ -165,11 +144,10 @@ export function ManualWeekMoveDraft({
     try {
       const normalizedMoves = [...moves]
         .sort((a, b) => a.sessionId.localeCompare(b.sessionId))
-        .map(({ sessionId, scheduledDate, scheduledTime, candidate }) => ({
+        .map(({ sessionId, scheduledDate, candidate }) => ({
           sessionId,
           expectedUpdatedAt: candidate.updated_at,
           scheduledDate,
-          scheduledTime,
         }));
       const details = JSON.stringify([
         first.plan.id,
@@ -183,7 +161,6 @@ export function ManualWeekMoveDraft({
         moves.map((move) => ({
           sessionId: move.sessionId,
           scheduledDate: move.scheduledDate,
-          scheduledTime: move.scheduledTime,
         })),
         request.current.id,
       );
@@ -236,8 +213,7 @@ export function ManualWeekMoveDraft({
       </Body>
       <Body>
         This manual move does not check access, recovery spacing, or calendar
-        conflicts. Date and time use each session timezone; daylight-saving time
-        transitions are not checked yet.
+        conflicts. Dates follow each session’s training timezone.
       </Body>
       {loading ? <Body>Loading upcoming plan sessions…</Body> : null}
       {!loading && trainingLoading ? (
@@ -255,7 +231,7 @@ export function ManualWeekMoveDraft({
       {candidates.map((candidate) => (
         <Action
           key={candidate.id}
-          title={`${candidate.title} · ${candidate.sport} · ${candidate.scheduled_date} · ${candidate.scheduled_time?.slice(0, 5) ?? "No set time"} · ${candidate.plan.name}`}
+          title={`${candidate.title} · ${candidate.sport} · ${candidate.scheduled_date} · ${candidate.plan.name}`}
           selected={selectedId === candidate.id}
           onPress={() => choose(candidate)}
           disabled={
@@ -278,8 +254,7 @@ export function ManualWeekMoveDraft({
       {editing && selected ? (
         <>
           <Body>
-            Editing: {selected.title} · Before: {selected.scheduled_date} ·{" "}
-            {selected.scheduled_time ?? "No set time"} · {selected.time_zone}
+            Editing: {selected.title} · Before: {selected.scheduled_date}
           </Body>
           <Field
             label="New local date (YYYY-MM-DD)"
@@ -287,16 +262,7 @@ export function ManualWeekMoveDraft({
             onChangeText={setDate}
             editable={!busy && !hasPendingProposal}
           />
-          <Field
-            label="New local time (HH:MM, optional)"
-            value={time}
-            onChangeText={setTime}
-            editable={!busy && !hasPendingProposal}
-          />
-          <Body>
-            After: {date || "Enter a date"} · {time || "No set time"} ·{" "}
-            {selected.time_zone}
-          </Body>
+          <Body>After: {date || "Enter a date"}</Body>
           <Action
             title="Add move to proposal"
             onPress={stageMove}
@@ -338,15 +304,8 @@ export function ManualWeekMoveDraft({
             const candidate = moveCandidate(move);
             return (
               <Card key={move.sessionId} title={candidate.title}>
-                <Body>
-                  Before: {candidate.scheduled_date} ·{" "}
-                  {candidate.scheduled_time ?? "No set time"} ·{" "}
-                  {candidate.time_zone}
-                </Body>
-                <Body>
-                  After: {move.scheduledDate} ·{" "}
-                  {move.scheduledTime ?? "No set time"} · {candidate.time_zone}
-                </Body>
+                <Body>Before: {candidate.scheduled_date}</Body>
+                <Body>After: {move.scheduledDate}</Body>
                 {!candidates.some((item) => item.id === move.sessionId) ? (
                   <Body>
                     This staged workout is no longer eligible. Remove it before

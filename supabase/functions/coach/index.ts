@@ -168,7 +168,6 @@ function safeSessions(values: unknown[]) {
     return [
       {
         date: safeString(row.scheduled_date, 10),
-        time: safeString(row.scheduled_time, 8),
         sport: safeString(row.sport, 20),
         title: safeString(row.title, 160),
         status: safeString(row.status, 20),
@@ -464,10 +463,10 @@ function createDependencies(): CoachDependencies {
           "planned_sessions",
           {
             select:
-              "id,sport,title,scheduled_date,scheduled_time,status,workout_steps,updated_at",
+              "id,sport,title,scheduled_date,status,workout_steps,updated_at",
             user_id: `eq.${userId}`,
             scheduled_date: `gte.${today}`,
-            order: "scheduled_date.asc,scheduled_time.asc",
+            order: "scheduled_date.asc,id.asc",
             limit: "8",
           },
           authorization,
@@ -476,10 +475,10 @@ function createDependencies(): CoachDependencies {
           "planned_sessions",
           {
             select:
-              "id,sport,title,scheduled_date,scheduled_time,status,workout_steps,updated_at",
+              "id,sport,title,scheduled_date,status,workout_steps,updated_at",
             user_id: `eq.${userId}`,
             scheduled_date: `lt.${today}`,
-            order: "scheduled_date.desc,scheduled_time.desc",
+            order: "scheduled_date.desc,id.asc",
             limit: "8",
           },
           authorization,
