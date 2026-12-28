@@ -1,5 +1,5 @@
 begin;
-select plan(13);
+select plan(16);
 insert into auth.users(id,email) values ('a0000000-0000-0000-0000-000000000001','undo-a@example.test'),('b0000000-0000-0000-0000-000000000002','undo-b@example.test');
 set local role authenticated;
 select set_config('request.jwt.claim.sub','a0000000-0000-0000-0000-000000000001',true);
@@ -9,8 +9,11 @@ select public.reschedule_planned_session_checked('c0000000-0000-0000-0000-000000
 select is((select count(*) from public.planned_session_changes where planned_session_id='c0000000-0000-0000-0000-000000000003'),1::bigint,'retry after committed move does not add history');
 select throws_ok($$select public.reschedule_planned_session_checked('c0000000-0000-0000-0000-000000000003','2027-01-05',null,'UTC','2027-01-07','09:00','UTC')$$,'40001',null,'stale source schedule is rejected');
 insert into public.planned_sessions(id,user_id,title,sport,scheduled_date,scheduled_time,time_zone) values('d0000000-0000-0000-0000-000000000004','a0000000-0000-0000-0000-000000000001','Midnight run','run','2027-01-05','00:00','UTC');
-select is((public.reschedule_planned_session_checked('d0000000-0000-0000-0000-000000000004','2027-01-05','00:00','UTC','2027-01-06','00:00','UTC')).scheduled_time,'00:00'::time,'midnight remains a set time in a date-only move');
-select isnt((select scheduled_time from public.planned_sessions where id='d0000000-0000-0000-0000-000000000004'),null::time,'midnight is distinct from an untimed session');
+select is((select scheduled_time from public.planned_sessions where id='d0000000-0000-0000-0000-000000000004'),null::time,'legacy time is discarded on planned-session insert');
+select is((public.reschedule_planned_session_checked('d0000000-0000-0000-0000-000000000004','2027-01-05',null,'UTC','2027-01-05','07:30','UTC')).scheduled_time,null::time,'same local date ignores a legacy destination time');
+select is((select count(*) from public.planned_session_changes where planned_session_id='d0000000-0000-0000-0000-000000000004'),0::bigint,'same-date no-op creates no audit event');
+select is((public.reschedule_planned_session_checked('d0000000-0000-0000-0000-000000000004','2027-01-05',null,'UTC','2027-01-06','00:00','UTC')).scheduled_time,null::time,'reschedule persists a date without a clock time');
+select is((select new_time from public.planned_session_changes where planned_session_id='d0000000-0000-0000-0000-000000000004' order by change_order desc limit 1),null::time,'new audit state is date-only');
 select is((public.undo_session_move('c0000000-0000-0000-0000-000000000003',(select id from public.planned_session_changes where planned_session_id='c0000000-0000-0000-0000-000000000003' and change_source='manual' order by change_order desc limit 1),'2027-01-06','09:00','UTC')).scheduled_date,'2027-01-05'::date,'undo restores prior civil date');
 select is((select count(*) from public.planned_session_changes where planned_session_id='c0000000-0000-0000-0000-000000000003'),2::bigint,'undo preserves both changes');
 select is((public.undo_session_move('c0000000-0000-0000-0000-000000000003',(select reverses_change_id from public.planned_session_changes where planned_session_id='c0000000-0000-0000-0000-000000000003' and change_source='undo' order by change_order desc limit 1),'2027-01-06','09:00','UTC')).scheduled_date,'2027-01-05'::date,'lost-response retry returns the committed undo result');

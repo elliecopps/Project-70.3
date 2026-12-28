@@ -55,7 +55,7 @@ insert into public.plan_proposals(id,user_id,training_plan_id,week_start,base_pl
 values ('33300000-0000-4000-8000-000000000033','a1000000-0000-4000-8000-000000000001','c3000000-0000-4000-8000-000000000003',current_setting('test.week_start')::date,2,'Update','Two changes, one became stale.','[{"session_id":"e5000000-0000-4000-8000-000000000005","patch":{"scheduled_time":"09:00"}},{"session_id":"f6000000-0000-4000-8000-000000000006","patch":{"status":"skipped"}}]');
 update public.planned_sessions set title='Edited after proposal' where id='f6000000-0000-4000-8000-000000000006';
 select throws_ok($$select public.approve_plan_proposal('33300000-0000-4000-8000-000000000033')$$,'40001',null,'stale session snapshot blocks approval');
-select is((select scheduled_time from public.planned_sessions where id='e5000000-0000-4000-8000-000000000005'),'08:00'::time,'stale failure rolls back earlier target mutation');
+select is((select scheduled_time from public.planned_sessions where id='e5000000-0000-4000-8000-000000000005'),null::time,'stale failure leaves the date-only schedule unchanged');
 select is((select version from public.training_plans where id='c3000000-0000-4000-8000-000000000003'),2,'stale failure does not increment plan version');
 insert into public.plan_proposals(id,user_id,training_plan_id,week_start,base_plan_version,reason,explanation,changes)
 values ('44400000-0000-4000-8000-000000000044','a1000000-0000-4000-8000-000000000001','c3000000-0000-4000-8000-000000000003',current_setting('test.week_start')::date,2,'Reduce load','Skip the selected swim.','[{"session_id":"f6000000-0000-4000-8000-000000000006","patch":{"status":"skipped"}}]');

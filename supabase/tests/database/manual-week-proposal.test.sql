@@ -1,5 +1,5 @@
 begin;
-select plan(14);
+select plan(15);
 select set_config('test.batch_week',(date_trunc('week',current_date)::date + 7)::text,true);
 
 insert into auth.users(id,email) values
@@ -36,6 +36,8 @@ select set_config('test.batch_proposal',public.draft_manual_week_proposal('fixtu
     jsonb_build_object('session_id','17000000-0000-4000-8000-000000000004','expected_updated_at',current_setting('test.batch_snapshot1'),'scheduled_date',current_setting('test.batch_week')::date+1,'scheduled_time','09:00'),
     jsonb_build_object('session_id','17000000-0000-4000-8000-000000000005','expected_updated_at',current_setting('test.batch_snapshot2'),'scheduled_date',current_setting('test.batch_week')::date+3,'scheduled_time','10:00')))::text,true);
 select is((select jsonb_array_length(changes) from public.plan_proposals where id=current_setting('test.batch_proposal')::uuid),2,'batch creates one proposal with both changes');
+select is((select changes->0->'patch' from public.plan_proposals where id=current_setting('test.batch_proposal')::uuid),
+  jsonb_build_object('scheduled_date',current_setting('test.batch_week')::date + 1),'proposal persistence strips legacy start times');
 select is((select count(*) from public.plan_proposals where status='pending'),1::bigint,'batch proposal is pending');
 select is(public.draft_manual_week_proposal('fixture-batch-good','17000000-0000-4000-8000-000000000003',1,
   jsonb_build_array(
@@ -54,11 +56,11 @@ select is((select scheduled_date from public.planned_sessions where id='17000000
 delete from public.completed_activities where id='17000000-0000-4000-8000-000000000006';
 select is(public.approve_plan_proposal(current_setting('test.batch_proposal')::uuid),2,'normal approval applies the whole batch');
 select is(
-  (select array_agg(scheduled_date::text || ' ' || scheduled_time::text order by id) from public.planned_sessions
+  (select array_agg(scheduled_date::text order by id) from public.planned_sessions
     where id in ('17000000-0000-4000-8000-000000000004','17000000-0000-4000-8000-000000000005')),
-  array[(current_setting('test.batch_week')::date+1)::text || ' 09:00:00',
-    (current_setting('test.batch_week')::date+3)::text || ' 10:00:00'],
-  'approval applies both exact dates and start times'
+  array[(current_setting('test.batch_week')::date+1)::text,
+    (current_setting('test.batch_week')::date+3)::text],
+  'approval applies both dates at day granularity'
 );
 select is(public.draft_manual_week_proposal('fixture-batch-good','17000000-0000-4000-8000-000000000003',1,
   jsonb_build_array(

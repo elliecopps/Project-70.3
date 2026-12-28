@@ -228,9 +228,7 @@ export function SessionControls({
         confirmed rescheduling.
       </Body>
       <Body>
-        Scheduled {session.scheduled_date} ·{" "}
-        {session.scheduled_time?.slice(0, 5) ?? "Time open"} ·{" "}
-        {session.time_zone}
+        Scheduled {session.scheduled_date} · {session.time_zone}
       </Body>
       <Field
         label="Workout title"
@@ -328,10 +326,8 @@ export function SessionControls({
       {!detailsOnly && undoTarget ? (
         <>
           <Body>
-            Confirm schedule change: {undoTarget.currentDate} at{" "}
-            {undoTarget.currentTime ?? "no set time"} (
-            {undoTarget.currentTimeZone}) to {undoTarget.previousDate} at{" "}
-            {undoTarget.previousTime ?? "no set time"} (
+            Confirm schedule change: {undoTarget.currentDate} (
+            {undoTarget.currentTimeZone}) to {undoTarget.previousDate} (
             {undoTarget.previousTimeZone}).
           </Body>
           <Action

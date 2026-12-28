@@ -27,7 +27,9 @@ export const workoutInputSchema = z
     title: z.string().trim().min(1).max(160),
     sport: sportSchema,
     date: localDateSchema,
-    time: localTimeSchema,
+    // Older plan documents included a start time. Keep validating that field
+    // while accepting those documents, but planned workouts are date-only.
+    time: localTimeSchema.optional(),
     timeZone: timeZoneSchema,
     steps: stepsSchema,
   })
@@ -45,6 +47,8 @@ export const sessionRowSchema = z.object({
   title: z.string(),
   sport: sportSchema,
   scheduled_date: localDateSchema,
+  // Read old rows while clients roll forward; all current writes canonicalize
+  // this retired field to null, and the forward migration clears stored rows.
   scheduled_time: z.string().nullable(),
   time_zone: timeZoneSchema,
   status: z.enum(["planned", "skipped"]),

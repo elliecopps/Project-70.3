@@ -56,7 +56,6 @@ export function WorkoutForm({ onSaved }: { onSaved: (s: SessionRow) => void }) {
   const [title, setTitle] = useState("");
   const [sport, setSport] = useState("swim");
   const [date, setDate] = useState(todayInZone(zone()));
-  const [time, setTime] = useState("07:00");
   const [timeZone, setTimeZone] = useState(zone());
   const [instructions, setInstructions] = useState("");
   const [minutes, setMinutes] = useState("");
@@ -72,7 +71,6 @@ export function WorkoutForm({ onSaved }: { onSaved: (s: SessionRow) => void }) {
         title,
         sport,
         date,
-        time,
         timeZone,
         steps: [
           {
@@ -107,7 +105,6 @@ export function WorkoutForm({ onSaved }: { onSaved: (s: SessionRow) => void }) {
         value={date}
         onChangeText={setDate}
       />
-      <Field label="Workout time (HH:MM)" value={time} onChangeText={setTime} />
       <Field
         label="Workout timezone"
         value={timeZone}
@@ -190,16 +187,14 @@ export function PlanImportForm({
           `${scheduled_date}|${time_zone}|${sport}`,
       ),
   );
-  const fileSlots = new Map<string, number>();
+  const fileDays = new Map<string, number>();
   const reviewed = (preview?.workouts ?? []).map((workout) => {
     const day = `${workout.date}|${workout.timeZone}|${workout.sport}`;
-    const slot = `${day}|${workout.time}`;
-    fileSlots.set(slot, (fileSlots.get(slot) ?? 0) + 1);
-    return { workout, slot, calendarMatch: calendarDays.has(day) };
+    fileDays.set(day, (fileDays.get(day) ?? 0) + 1);
+    return { workout, day, calendarMatch: calendarDays.has(day) };
   });
   const reviewMatches = reviewed.some(
-    ({ slot, calendarMatch }) =>
-      calendarMatch || (fileSlots.get(slot) ?? 0) > 1,
+    ({ day, calendarMatch }) => calendarMatch || (fileDays.get(day) ?? 0) > 1,
   );
   return (
     <Card title="Bring your own plan">
@@ -224,8 +219,8 @@ export function PlanImportForm({
           <Body>
             {preview.name} · {preview.workouts.length} workouts
           </Body>
-          {reviewed.map(({ workout: s, slot, calendarMatch }, i) => (
-            <Card key={i} title={`${s.date} ${s.time} · ${s.title}`}>
+          {reviewed.map(({ workout: s, day, calendarMatch }, i) => (
+            <Card key={i} title={`${s.date} · ${s.title}`}>
               <Body>
                 {s.sport} · {s.timeZone}
               </Body>
@@ -235,10 +230,11 @@ export function PlanImportForm({
                   your loaded Calendar.
                 </Body>
               )}
-              {(fileSlots.get(slot) ?? 0) > 1 && (
+              {(fileDays.get(day) ?? 0) > 1 && (
                 <Body>
-                  Another workout in this file has the same date, sport,
-                  timezone, and start time.
+                  Another workout in this file has the same date, sport, and
+                  timezone. Multiple workouts can be scheduled on the same date;
+                  review this possible duplicate before appending.
                 </Body>
               )}
               {s.steps.map((step) => (
