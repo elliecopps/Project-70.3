@@ -278,7 +278,9 @@ export function ActivityRecord({
   }
 
   return (
-    <Card title={`${a.sport} · ${a.started_at}`}>
+    <Card
+      title={`${a.sport} · ${new Date(a.started_at).toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: a.time_zone })}`}
+    >
       <Body>
         {Math.round(a.elapsed_seconds / 60)} min ·{" "}
         {a.distance_meters === null
@@ -320,7 +322,7 @@ export function ActivityRecord({
         <>
           <Body>
             {linkedSession
-              ? `Linked to ${linkedSession.title} · ${linkedSession.scheduled_date}${linkedSession.scheduled_time ? ` ${linkedSession.scheduled_time.slice(0, 5)}` : ""} · ${linkedSession.time_zone}.`
+              ? `Linked to ${linkedSession.title} · ${linkedSession.scheduled_date}.`
               : "Linked to a planned workout."}
           </Body>
           <Action
@@ -370,7 +372,7 @@ export function ActivityRecord({
             available.map((session) => (
               <Action
                 key={session.id}
-                title={`${session.title} · ${session.scheduled_date}${session.scheduled_time ? ` ${session.scheduled_time.slice(0, 5)}` : ""} · ${session.time_zone}`}
+                title={`${session.title} · ${session.scheduled_date}`}
                 selected={selectedSession === session.id}
                 onPress={() => {
                   setSelectedSession(session.id);
@@ -389,7 +391,7 @@ export function ActivityRecord({
             <Action
               title={
                 confirmLink
-                  ? `Confirm: ${selected.title} · ${selected.scheduled_date}${selected.scheduled_time ? ` ${selected.scheduled_time.slice(0, 5)}` : ""} · ${selected.time_zone}`
+                  ? `Confirm: ${selected.title} · ${selected.scheduled_date}`
                   : `Review: ${selected.title} · ${selected.scheduled_date}`
               }
               onPress={() => (confirmLink ? void link() : setConfirmLink(true))}
@@ -408,8 +410,8 @@ export function ActivityRecord({
           )}
           {confirmLink && selected && (
             <Body>
-              Confirm linking to {selected.title} on {selected.scheduled_date} (
-              {selected.time_zone})? Actual activity metrics will be kept.
+              Confirm linking to {selected.title} on {selected.scheduled_date}?
+              Actual activity metrics will be kept.
             </Body>
           )}
         </>

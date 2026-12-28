@@ -1,7 +1,8 @@
 import { Modal } from "react-native";
+import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { backend } from "../../lib/supabase";
-import { Body, Card, Screen } from "../../components/ui/Screen";
+import { Body, Card, JournalFrame, Screen } from "../../components/ui/Screen";
 import { Action, Field, Notice } from "../../components/ui/Form";
 import {
   credentialsSchema,
@@ -44,48 +45,56 @@ export function SignInScreen() {
     }
   }
   return (
-    <Screen title="Your training, together" demo={false}>
-      <Card title="Sign in">
-        <Body>
-          Use your invited athlete account. Your plans and activity records are
-          private to you.
-        </Body>
-        <Field
-          label="Email"
-          value={email}
-          onChangeText={setEmail}
-          keyboardType="email-address"
-          autoComplete="email"
-        />
-        <Field
-          label="Password"
-          value={password}
-          onChangeText={setPassword}
-          secureTextEntry
-          autoComplete="current-password"
-        />
-        <Action
-          title={busy ? "Signing in…" : "Sign in"}
-          onPress={() => void signIn()}
-          disabled={busy}
-        />
-        <Notice>{message}</Notice>
-        <Body>
-          Need access or a password reset? Contact the project administrator.
-          Public self-service registration comes later.
-        </Body>
-      </Card>
-    </Screen>
+    <JournalFrame>
+      <Screen title="Sign in" demo={false}>
+        <Card title="Your training, together">
+          <Body>
+            Use your invited athlete account. Your plans and activity records
+            are private to you.
+          </Body>
+          <Field
+            label="Email"
+            value={email}
+            onChangeText={setEmail}
+            keyboardType="email-address"
+            autoComplete="email"
+          />
+          <Field
+            label="Password"
+            value={password}
+            onChangeText={setPassword}
+            secureTextEntry
+            autoComplete="current-password"
+          />
+          <Action
+            title={busy ? "Signing in…" : "Sign in"}
+            onPress={() => void signIn()}
+            disabled={busy}
+          />
+          <Notice>{message}</Notice>
+          <Body>
+            Need access or a password reset? Contact the project administrator.
+            Public self-service registration comes later.
+          </Body>
+        </Card>
+      </Screen>
+    </JournalFrame>
   );
 }
 export function ProfileScreen({ children }: { children: React.ReactNode }) {
   const { session } = useAccount();
+  const router = useRouter();
   const [profile, setProfile] = useState<Profile | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
   const [editing, setEditing] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
+  const [showExport, setShowExport] = useState(false);
+  function closeAccount() {
+    setAccountOpen(false);
+    setShowExport(false);
+  }
   const userId = session?.user.id;
   useEffect(() => {
     if (!userId) return;
@@ -151,39 +160,94 @@ export function ProfileScreen({ children }: { children: React.ReactNode }) {
           pool_length_m: profile.pool_length_m,
         }}
       >
-        {children}
+        <JournalFrame
+          account={{
+            name: profile.display_name,
+            open: () => setAccountOpen(true),
+          }}
+        >
+          {children}
+        </JournalFrame>
       </ProfileProvider>
-      <Action title="Account settings" onPress={() => setAccountOpen(true)} />
       <Modal
         visible={accountOpen}
-        onRequestClose={() => setAccountOpen(false)}
+        onRequestClose={closeAccount}
         animationType="slide"
       >
-        <Screen title="Account settings" demo={false}>
-          <Body>
-            {profile.display_name} · {profile.time_zone}
-          </Body>
+        <Screen title="Account" eyebrow="ATHLETE ACCOUNT" demo={false}>
+          <Card title={profile.display_name}>
+            <Body>Training timezone · {profile.time_zone}</Body>
+            <Body>
+              Pool length · {profile.pool_length_m} m · {profile.unit_system}
+            </Body>
+          </Card>
           <Action
             title="Edit athlete profile"
+            variant="secondary"
             onPress={() => {
-              setAccountOpen(false);
+              closeAccount();
               setEditing(true);
             }}
           />
-          <TrainingDataExport key={userId} expectedUserId={userId} />
-          <SignOut />
+          <Action
+            title="Race goal"
+            variant="secondary"
+            onPress={() => {
+              closeAccount();
+              router.push("/race-goal");
+            }}
+          />
+          <Action
+            title="Training access"
+            variant="secondary"
+            onPress={() => {
+              closeAccount();
+              router.push({
+                pathname: "/(tabs)/coach",
+                params: { section: "access" },
+              });
+            }}
+          />
+          <Action
+            title="Privacy & coaching"
+            variant="secondary"
+            onPress={() => {
+              closeAccount();
+              router.push({
+                pathname: "/(tabs)/coach",
+                params: { section: "settings" },
+              });
+            }}
+          />
+          <Action
+            title={showExport ? "Close export details" : "Export training data"}
+            variant="secondary"
+            onPress={() => setShowExport(!showExport)}
+          />
+          {showExport && (
+            <Card title="Export your training data">
+              <TrainingDataExport key={userId} expectedUserId={userId} />
+            </Card>
+          )}
+          <SignOut requireConfirmation />
           <Action
             title="Close account settings"
-            onPress={() => setAccountOpen(false)}
+            onPress={closeAccount}
+            variant="quiet"
           />
         </Screen>
       </Modal>
     </>
   );
 }
-export function SignOut() {
+export function SignOut({
+  requireConfirmation = false,
+}: {
+  requireConfirmation?: boolean;
+}) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [confirm, setConfirm] = useState(false);
   async function signOut() {
     setBusy(true);
     setError("");
@@ -198,7 +262,30 @@ export function SignOut() {
   }
   return (
     <>
-      <Action title="Sign out" onPress={() => void signOut()} disabled={busy} />
+      {confirm && (
+        <Body>
+          End this session? You can sign in again with your invited account.
+        </Body>
+      )}
+      <Action
+        title={confirm ? "Confirm sign out" : "Sign out"}
+        variant="secondary"
+        onPress={() => {
+          if (requireConfirmation && !confirm) setConfirm(true);
+          else void signOut();
+        }}
+        disabled={busy}
+      />
+      {confirm && !busy && (
+        <Action
+          title="Cancel sign out"
+          variant="quiet"
+          onPress={() => {
+            setConfirm(false);
+            setError("");
+          }}
+        />
+      )}
       <Notice>{error}</Notice>
     </>
   );

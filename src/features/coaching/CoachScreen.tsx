@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Action, Field, Notice } from "../../components/ui/Form";
 import { Body, Card, Screen } from "../../components/ui/Screen";
 import { CoachingTopic, parseCoachingMessage } from "./contract";
@@ -56,9 +56,13 @@ const sourceLabels: Record<string, string> = {
 export function CoachScreen({
   weeklyReviewEnabled = false,
   availabilityEnabled = false,
+  panel,
+  closePanel,
 }: {
   weeklyReviewEnabled?: boolean;
   availabilityEnabled?: boolean;
+  panel?: "access" | "settings";
+  closePanel?: () => void;
 }) {
   const [consented, setConsented] = useState<boolean | undefined>(undefined);
   const [loading, setLoading] = useState(true);
@@ -289,27 +293,31 @@ export function CoachScreen({
       ) : null}
       {!loading && consented === true ? (
         <>
-          {!selected && (
+          {!panel && !selected && (
             <>
               {recentConversation && (
                 <Card title="Continue coaching">
-                  <Action
-                    title={`Continue ${recentConversation.title} · ${recentConversation.created_at.slice(0, 10)}`}
+                  <CoachRow
+                    label={`Continue ${recentConversation.title} · ${recentConversation.created_at.slice(0, 10)}`}
                     onPress={() => void open(recentConversation)}
                     disabled={saving}
                   />
                 </Card>
               )}
-              <Card title="Choose a coaching topic">
+              <View style={styles.topics}>
+                <Text accessibilityRole="header" style={styles.sectionTitle}>
+                  Choose a coaching topic
+                </Text>
                 {topics.map((topic) => (
-                  <Action
+                  <CoachRow
                     key={topic.key}
-                    title={`Start ${topic.title}`}
+                    label={`Start ${topic.title}`}
+                    title={topic.title}
                     onPress={() => void start(topic.key)}
                     disabled={saving}
                   />
                 ))}
-              </Card>
+              </View>
               {conversations.length > 1 && (
                 <Card title="Other conversations">
                   {conversations
@@ -326,10 +334,11 @@ export function CoachScreen({
               )}
             </>
           )}
-          {selected ? (
+          {!panel && selected ? (
             <Card title={selected.title}>
               <Action
                 title="Back to coach topics"
+                variant="quiet"
                 onPress={() => {
                   setSelected(null);
                   setMessages([]);
@@ -338,8 +347,14 @@ export function CoachScreen({
                 disabled={saving}
               />
               {messages.map((message) => (
-                <View key={message.id} style={{ gap: 8 }}>
-                  <Text style={{ color: palette.forest, fontWeight: "700" }}>
+                <View
+                  key={message.id}
+                  style={[
+                    styles.message,
+                    message.role === "user" && styles.athleteMessage,
+                  ]}
+                >
+                  <Text style={styles.speaker}>
                     {message.role === "user" ? "You" : "Coach"}
                   </Text>
                   <Body>{message.content}</Body>
@@ -350,6 +365,7 @@ export function CoachScreen({
                   ) ? (
                     <Action
                       title="Retry coach reply"
+                      variant="secondary"
                       onPress={() => void retry(message.id)}
                       disabled={saving}
                     />
@@ -387,12 +403,17 @@ export function CoachScreen({
               />
             </Card>
           ) : null}
-          <Action
-            title={showSettings ? "Hide Coach settings" : "Open Coach settings"}
-            onPress={() => setShowSettings(!showSettings)}
-            disabled={saving}
-          />
-          {showSettings && (
+          {!panel && (
+            <Action
+              title={
+                showSettings ? "Hide Coach settings" : "Open Coach settings"
+              }
+              variant="secondary"
+              onPress={() => setShowSettings(!showSettings)}
+              disabled={saving}
+            />
+          )}
+          {(showSettings || panel === "settings") && (
             <>
               <Card title="Your coaching context">
                 <Body>
@@ -476,7 +497,8 @@ export function CoachScreen({
                   disabled={saving}
                 />
               </Card>
-              {selected &&
+              {!panel &&
+                selected &&
                 messages.some(
                   (message) =>
                     message.role === "assistant" && message.provider_model,
@@ -525,14 +547,29 @@ export function CoachScreen({
   );
 
   return (
-    <Screen title="Coach" demo={false}>
-      {weeklyReviewEnabled ? (
-        <PlanProposalReview>{coaching}</PlanProposalReview>
-      ) : (
-        coaching
+    <Screen
+      title={
+        panel === "access"
+          ? "Training access"
+          : panel === "settings"
+            ? "Privacy & coaching"
+            : "Coach"
+      }
+      demo={false}
+    >
+      {panel && closePanel && (
+        <Action title="Back to Coach" variant="quiet" onPress={closePanel} />
       )}
-      <TrainingPositionCard />
-      {availabilityEnabled && (
+      {panel === "settings"
+        ? coaching
+        : !panel &&
+          (weeklyReviewEnabled ? (
+            <PlanProposalReview>{coaching}</PlanProposalReview>
+          ) : (
+            coaching
+          ))}
+      {!panel && <TrainingPositionCard />}
+      {availabilityEnabled && panel !== "settings" && (
         <AvailabilitySettings
           tripMessage={tripMessage}
           clearTripMessage={() => setTripMessage(null)}
@@ -541,3 +578,65 @@ export function CoachScreen({
     </Screen>
   );
 }
+
+function CoachRow({
+  label,
+  title = label,
+  onPress,
+  disabled,
+}: {
+  label: string;
+  title?: string;
+  onPress: () => void;
+  disabled: boolean;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.row,
+        (pressed || disabled) && { opacity: 0.55 },
+      ]}
+    >
+      <Text style={styles.rowTitle}>{title}</Text>
+      <Text style={styles.chevron} accessible={false} aria-hidden>
+        ›
+      </Text>
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  topics: { gap: 3 },
+  sectionTitle: {
+    color: palette.ink,
+    fontSize: 19,
+    fontWeight: "800",
+    marginBottom: 4,
+  },
+  row: {
+    minHeight: 48,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 12,
+    paddingVertical: 10,
+    borderBottomColor: palette.border,
+    borderBottomWidth: 1,
+  },
+  rowTitle: { flex: 1, color: palette.ink, fontWeight: "700", fontSize: 15 },
+  chevron: { fontSize: 22, color: palette.muted },
+  message: {
+    gap: 6,
+    borderRadius: 10,
+    borderLeftWidth: 2,
+    borderLeftColor: palette.forest,
+    padding: 12,
+  },
+  athleteMessage: { backgroundColor: palette.wash, borderLeftWidth: 0 },
+  speaker: { color: palette.forest, fontWeight: "800", fontSize: 13 },
+});

@@ -1,5 +1,5 @@
 import { ReactNode, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Image, Pressable, StyleSheet, Text, View } from "react-native";
 import { Body } from "../../components/ui/Screen";
 import { palette } from "../../components/ui/palette";
 import { PlannedSession, Sport } from "../training/model";
@@ -11,17 +11,15 @@ const sportName: Record<Sport, string> = {
   strength: "Strength",
 };
 const sportColor: Record<Sport, string> = {
-  swim: palette.swim,
-  bike: palette.bike,
-  run: palette.run,
-  strength: palette.strength,
+  swim: "#176C8C",
+  bike: "#79521D",
+  run: "#2B6A4B",
+  strength: "#655086",
 };
 
 export type TodayItem = PlannedSession & {
-  timeLabel: string;
   dateLabel: string;
-  stateLabel?: string;
-  timeZoneLabel?: string;
+  summary: string;
 };
 export type TodayGoal = {
   name: string;
@@ -36,6 +34,7 @@ export function TodayBrief({
   later,
   goal,
   hasSessionToday = false,
+  allCompletedToday = false,
   plannedCount,
   recordedCount,
   demo = false,
@@ -43,15 +42,19 @@ export function TodayBrief({
   onAddGoal,
   onProgress,
   onCalendar,
+  onAddWorkout,
+  onImportPlan,
   onRefresh,
   onDetail,
   goalForm,
+  workoutForm,
 }: {
   dateLabel: string;
   next?: TodayItem;
   later: TodayItem[];
   goal: TodayGoal | null;
   hasSessionToday?: boolean;
+  allCompletedToday?: boolean;
   plannedCount: number;
   recordedCount: number | null;
   demo?: boolean;
@@ -59,9 +62,12 @@ export function TodayBrief({
   onAddGoal?: () => void;
   onProgress?: () => void;
   onCalendar?: () => void;
+  onAddWorkout?: () => void;
+  onImportPlan?: () => void;
   onRefresh?: () => void;
   onDetail: (id: string) => void;
   goalForm?: ReactNode;
+  workoutForm?: ReactNode;
 }) {
   const [laterOpen, setLaterOpen] = useState(true);
   return (
@@ -75,35 +81,50 @@ export function TodayBrief({
       )}
       {next ? (
         <View style={styles.hero}>
-          <Text style={styles.eyebrow}>
-            {next.stateLabel ?? `UP NEXT · ${sportName[next.sport]}`}
-          </Text>
-          <Text accessibilityRole="header" style={styles.workoutTitle}>
-            {next.title}
-          </Text>
-          <Text style={styles.meta}>
-            {next.timeLabel}
-            {next.timeZoneLabel ? ` · ${next.timeZoneLabel}` : ""} ·{" "}
-            {next.summary}
-          </Text>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="View workout"
-            onPress={() => onDetail(next.id)}
-            style={styles.cta}
+          <View
+            style={[
+              styles.photoPlate,
+              next.sport !== "swim" && styles.solidPlate,
+            ]}
           >
-            <Text style={styles.ctaText}>View workout</Text>
-            <Text style={styles.ctaArrow} accessibilityElementsHidden>
-              ›
-            </Text>
-          </Pressable>
+            {next.sport === "swim" && (
+              <Image
+                source={require("../../../assets/images/journal-swim.webp")}
+                resizeMode="cover"
+                style={styles.photoStage}
+                accessibilityLabel="Swimmer training in a lane pool"
+              />
+            )}
+            <View style={styles.caption}>
+              <Text style={styles.eyebrow}>
+                {sportName[next.sport].toUpperCase()} · TODAY
+              </Text>
+              <Text accessibilityRole="header" style={styles.workoutTitle}>
+                {next.title}
+              </Text>
+              <Text style={styles.meta}>{next.summary}</Text>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="View workout"
+                onPress={() => onDetail(next.id)}
+                style={styles.cta}
+              >
+                <Text style={styles.ctaText}>View workout</Text>
+                <Text style={styles.ctaArrow} accessibilityElementsHidden>
+                  ›
+                </Text>
+              </Pressable>
+            </View>
+          </View>
         </View>
       ) : (
         <View style={styles.openDay}>
           <Text style={styles.emptyTitle}>
-            {hasSessionToday
-              ? "No remaining workouts today"
-              : "No workout scheduled today"}
+            {allCompletedToday
+              ? "Today’s workouts recorded"
+              : hasSessionToday
+                ? "No remaining workouts today"
+                : "No workout scheduled today"}
           </Text>
           {later[0] ? (
             <Body>
@@ -111,6 +132,33 @@ export function TodayBrief({
             </Body>
           ) : (
             <Body>No upcoming workouts are on your plan.</Body>
+          )}
+          {onCalendar && (
+            <Pressable
+              accessibilityRole="button"
+              onPress={onCalendar}
+              style={styles.inlineAction}
+            >
+              <Text style={styles.textAction}>Open Calendar</Text>
+            </Pressable>
+          )}
+          {!later[0] && onAddWorkout && (
+            <Pressable
+              accessibilityRole="button"
+              onPress={onAddWorkout}
+              style={styles.addAction}
+            >
+              <Text style={styles.addActionText}>Add workout</Text>
+            </Pressable>
+          )}
+          {!later[0] && onImportPlan && (
+            <Pressable
+              accessibilityRole="button"
+              onPress={onImportPlan}
+              style={styles.inlineAction}
+            >
+              <Text style={styles.textAction}>Import plan</Text>
+            </Pressable>
           )}
         </View>
       )}
@@ -123,18 +171,18 @@ export function TodayBrief({
             style={styles.sectionHead}
           >
             <Text accessibilityRole="header" style={styles.sectionTitle}>
-              Later
+              {next ? "Also today" : "Coming up"}
             </Text>
             <Text style={styles.textAction}>
               {laterOpen ? "Hide" : `Show ${later.length}`}
             </Text>
           </Pressable>
           {laterOpen &&
-            (next ? later : later.slice(0, 3)).map((item) => (
+            later.map((item) => (
               <Pressable
                 key={item.id}
                 accessibilityRole="button"
-                accessibilityLabel={`View workout: ${item.title}, ${sportName[item.sport]}, ${item.dateLabel}, ${item.timeLabel}${item.timeZoneLabel ? `, ${item.timeZoneLabel}` : ""}, ${item.summary}`}
+                accessibilityLabel={`View workout: ${item.title}, ${sportName[item.sport]}, ${item.dateLabel}, ${item.summary}`}
                 onPress={() => onDetail(item.id)}
                 style={styles.row}
               >
@@ -145,13 +193,11 @@ export function TodayBrief({
                   ]}
                 />
                 <View style={styles.rowCopy}>
-                  <Text style={styles.rowTitle}>{item.title}</Text>
-                  <Text style={styles.rowMeta}>
-                    {item.dateLabel} · {item.timeLabel}
-                    {item.timeZoneLabel
-                      ? ` · ${item.timeZoneLabel}`
-                      : ""} · {sportName[item.sport]} · {item.summary}
+                  <Text style={styles.rowKicker}>
+                    {item.dateLabel} · {sportName[item.sport]}
                   </Text>
+                  <Text style={styles.rowTitle}>{item.title}</Text>
+                  <Text style={styles.rowMeta}>{item.summary}</Text>
                 </View>
                 <Text style={styles.chevron} accessibilityElementsHidden>
                   ›
@@ -162,10 +208,10 @@ export function TodayBrief({
             <Pressable
               accessibilityRole="button"
               onPress={onCalendar}
-              style={styles.progressAction}
+              style={styles.inlineAction}
             >
               <Text style={styles.textAction}>
-                See all {later.length} upcoming workouts in Calendar
+                See all upcoming workouts in Calendar ›
               </Text>
             </Pressable>
           )}
@@ -210,6 +256,7 @@ export function TodayBrief({
         )}
       </View>
       {goalForm}
+      {workoutForm}
       <View style={styles.week}>
         <Text accessibilityRole="header" style={styles.weekTitle}>
           This week
@@ -224,19 +271,16 @@ export function TodayBrief({
           <Pressable
             accessibilityRole="button"
             onPress={onProgress}
-            style={styles.progressAction}
+            style={styles.inlineAction}
           >
-            <Text style={styles.textAction}>View Progress</Text>
-            <Text style={styles.textAction} accessibilityElementsHidden>
-              ›
-            </Text>
+            <Text style={styles.textAction}>View Progress ›</Text>
           </Pressable>
         )}
         {onRefresh && (
           <Pressable
             accessibilityRole="button"
             onPress={onRefresh}
-            style={styles.progressAction}
+            style={styles.inlineAction}
           >
             <Text style={styles.textAction}>Refresh training</Text>
           </Pressable>
@@ -256,20 +300,27 @@ const styles = StyleSheet.create({
   },
   title: {
     color: palette.ink,
-    fontSize: 36,
-    lineHeight: 40,
+    fontSize: 38,
+    lineHeight: 42,
     letterSpacing: -1,
     fontWeight: "700",
-    marginBottom: 4,
+    marginBottom: 10,
   },
-  hero: {
-    backgroundColor: palette.deepForest,
-    borderRadius: 20,
-    padding: 20,
-    gap: 8,
+  hero: { overflow: "hidden", borderRadius: 16 },
+  photoPlate: {
+    justifyContent: "flex-end",
+    overflow: "hidden",
   },
+  solidPlate: { backgroundColor: "#163E35" },
+  photoStage: {
+    width: "100%",
+    height: 156,
+    borderTopLeftRadius: 16,
+    borderTopRightRadius: 16,
+  },
+  caption: { backgroundColor: "#163E35", padding: 18, gap: 7 },
   eyebrow: {
-    color: palette.spring,
+    color: "#D9F171",
     fontSize: 12,
     lineHeight: 16,
     letterSpacing: 1,
@@ -280,21 +331,20 @@ const styles = StyleSheet.create({
     fontSize: 28,
     lineHeight: 34,
     fontWeight: "700",
-    marginTop: 8,
   },
   meta: { color: "#FFFFFF", fontSize: 16, lineHeight: 23 },
   cta: {
     minHeight: 48,
-    backgroundColor: palette.spring,
-    borderRadius: 12,
+    backgroundColor: "#D9F171",
+    borderRadius: 10,
     paddingHorizontal: 16,
-    marginTop: 8,
+    marginTop: 6,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
   },
-  ctaText: { color: palette.ink, fontSize: 16, fontWeight: "700" },
-  ctaArrow: { color: palette.ink, fontSize: 24 },
+  ctaText: { color: "#182C26", fontSize: 16, fontWeight: "700" },
+  ctaArrow: { color: "#182C26", fontSize: 24 },
   openDay: { paddingVertical: 12, gap: 4 },
   emptyTitle: {
     color: palette.ink,
@@ -330,8 +380,14 @@ const styles = StyleSheet.create({
     gap: 12,
     paddingVertical: 10,
   },
-  rail: { width: 5, height: 38, borderRadius: 3 },
+  rail: { width: 5, height: 44, borderRadius: 3 },
   rowCopy: { flex: 1, gap: 2 },
+  rowKicker: {
+    color: palette.muted,
+    fontSize: 12,
+    lineHeight: 17,
+    fontWeight: "600",
+  },
   rowTitle: {
     color: palette.ink,
     fontSize: 17,
@@ -341,10 +397,10 @@ const styles = StyleSheet.create({
   rowMeta: { color: palette.muted, fontSize: 14, lineHeight: 20 },
   chevron: { color: palette.forest, fontSize: 24, paddingHorizontal: 8 },
   race: {
-    backgroundColor: palette.wash,
+    backgroundColor: "#E8EADF",
     borderRadius: 14,
     padding: 16,
-    marginTop: 16,
+    marginTop: 20,
     gap: 8,
   },
   raceCopy: { gap: 4 },
@@ -357,8 +413,8 @@ const styles = StyleSheet.create({
   },
   raceName: {
     color: palette.ink,
-    fontSize: 17,
-    lineHeight: 23,
+    fontSize: 20,
+    lineHeight: 26,
     fontWeight: "600",
   },
   raceMeta: { color: palette.muted, fontSize: 14, lineHeight: 20 },
@@ -371,7 +427,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 4,
   },
   goalActionText: { color: palette.forest, fontSize: 14, fontWeight: "700" },
-  week: { paddingTop: 8, gap: 4 },
+  week: { paddingTop: 24, gap: 4 },
   weekTitle: {
     color: palette.ink,
     fontSize: 21,
@@ -379,12 +435,23 @@ const styles = StyleSheet.create({
     fontWeight: "600",
   },
   weekSummary: { color: palette.muted, fontSize: 14, lineHeight: 20 },
-  progressAction: {
+  inlineAction: {
     minHeight: 48,
     flexDirection: "row",
     gap: 8,
     alignItems: "center",
     alignSelf: "flex-start",
   },
+  addAction: {
+    minHeight: 48,
+    alignItems: "center",
+    justifyContent: "center",
+    alignSelf: "flex-start",
+    paddingHorizontal: 18,
+    marginTop: 6,
+    borderRadius: 10,
+    backgroundColor: "#D9F171",
+  },
+  addActionText: { color: "#182C26", fontSize: 16, fontWeight: "700" },
   disclosure: { color: palette.muted, fontSize: 12, lineHeight: 17 },
 });

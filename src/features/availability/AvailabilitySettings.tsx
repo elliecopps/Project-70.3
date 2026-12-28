@@ -545,7 +545,7 @@ export function AvailabilitySettings({
             if (!busy) closeTrip();
           }}
         >
-          <Screen title="Confirm work trip" demo={false}>
+          <Screen title="Confirm work trip" demo={false} standalone>
             <Body>
               Check the dates in {timeZone} and access for this trip. Saving a
               trip records your availability.

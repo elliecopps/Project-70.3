@@ -1,9 +1,12 @@
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { CoachScreen } from "../../src/features/coaching/CoachScreen";
 import { backendConfig, supabase } from "../../src/lib/supabase";
 import { Body, Card, Screen } from "../../src/components/ui/Screen";
 import { SyntheticAdaptiveReview } from "../../src/features/coaching/SyntheticAdaptiveReview";
 
 export default function Coach() {
+  const { section } = useLocalSearchParams<{ section?: string }>();
+  const router = useRouter();
   if (!supabase && backendConfig.mode === "demo" && __DEV__) {
     return (
       <Screen title="Coach">
@@ -26,5 +29,14 @@ export default function Coach() {
       </Screen>
     );
   }
-  return <CoachScreen weeklyReviewEnabled availabilityEnabled />;
+  return (
+    <CoachScreen
+      weeklyReviewEnabled
+      availabilityEnabled
+      panel={
+        section === "settings" || section === "access" ? section : undefined
+      }
+      closePanel={() => router.setParams({ section: "" })}
+    />
+  );
 }

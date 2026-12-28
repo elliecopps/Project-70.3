@@ -1,9 +1,11 @@
 import { type ReactNode, useEffect, useState } from "react";
+import { Modal, View } from "react-native";
 import { Action, Field, Notice } from "../../components/ui/Form";
-import { Body, Card } from "../../components/ui/Screen";
+import { Body, Card, Screen } from "../../components/ui/Screen";
 import { usePlanner } from "../planner/PlannerProvider";
 import { WeeklyRecoveryDraft } from "./WeeklyRecoveryDraft";
 import { ManualWeekMoveDraft } from "./ManualWeekMoveDraft";
+import { ProposalDateComparison } from "./ProposalDateComparison";
 import {
   approvePlanProposal,
   loadPlanProposals,
@@ -97,6 +99,13 @@ export function PlanProposalReview({ children }: { children?: ReactNode }) {
     }
   }
 
+  function cancelDecision() {
+    if (busy) return;
+    setDecision(null);
+    setReason("");
+    setError("");
+  }
+
   const rejectedRecovery = proposals.filter(
     ({ status, changes }) =>
       status === "rejected" &&
@@ -116,11 +125,12 @@ export function PlanProposalReview({ children }: { children?: ReactNode }) {
         key={proposal.id}
         title={
           proposal.status === "pending"
-            ? `Review week of ${proposal.week_start}`
+            ? proposal.reason
             : `Week of ${proposal.week_start} · ${proposal.status}`
         }
       >
-        <Body>{proposal.reason}</Body>
+        <Body>{`Review week of ${proposal.week_start}`}</Body>
+        {proposal.status !== "pending" && <Body>{proposal.reason}</Body>}
         <Body>{proposal.explanation}</Body>
         {proposal.rejection_reason && (
           <Body>Reason you declined: {proposal.rejection_reason}</Body>
@@ -129,14 +139,19 @@ export function PlanProposalReview({ children }: { children?: ReactNode }) {
           ({ session_id, source_snapshot: source, patch }) => {
             return (
               <Card key={session_id} title={source.title}>
-                <Body>
-                  Original schedule: {source.sport} · {source.scheduled_date}
-                </Body>
+                {patch.scheduled_date ? (
+                  <ProposalDateComparison
+                    original={source.scheduled_date}
+                    proposed={patch.scheduled_date}
+                    sport={source.sport}
+                  />
+                ) : (
+                  <Body>
+                    Original schedule: {source.sport} · {source.scheduled_date}
+                  </Body>
+                )}
                 {patch.status === "skipped" && (
                   <Body>Change: planned → skipped (recovery).</Body>
-                )}
-                {patch.scheduled_date && (
-                  <Body>Proposed: {patch.scheduled_date}</Body>
                 )}
               </Card>
             );
@@ -160,6 +175,7 @@ export function PlanProposalReview({ children }: { children?: ReactNode }) {
             )}
             <Action
               title="Reject proposal"
+              variant="quiet"
               onPress={() =>
                 setDecision({ proposalId: proposal.id, kind: "reject" })
               }
@@ -169,39 +185,87 @@ export function PlanProposalReview({ children }: { children?: ReactNode }) {
         )}
         {proposal.status === "pending" &&
           decision?.proposalId === proposal.id && (
-            <>
-              {decision.kind === "approve" ? (
-                <Body>Apply these changes to your calendar?</Body>
-              ) : (
-                <Field
-                  label="Why are you rejecting this proposal?"
-                  value={reason}
-                  onChangeText={setReason}
-                  maxLength={1000}
-                  editable={!busy}
-                  multiline
-                />
-              )}
-              <Action
-                title={
-                  decision.kind === "approve"
-                    ? "Confirm calendar changes"
-                    : "Confirm rejection"
-                }
-                onPress={() => void submit(decision)}
-                disabled={
-                  busy || (decision.kind === "reject" && !reason.trim())
-                }
-              />
-              <Action
-                title="Cancel decision"
-                onPress={() => {
-                  setDecision(null);
-                  setReason("");
-                }}
-                disabled={busy}
-              />
-            </>
+            <Modal
+              visible
+              animationType="slide"
+              onRequestClose={cancelDecision}
+            >
+              <View style={{ flex: 1 }} accessibilityViewIsModal>
+                <Screen
+                  demo={false}
+                  standalone
+                  eyebrow={`WEEK OF ${proposal.week_start}`}
+                  title={
+                    decision.kind === "approve"
+                      ? "Confirm calendar changes"
+                      : "Reject this proposal"
+                  }
+                >
+                  {decision.kind === "approve" ? (
+                    <>
+                      <Body>Apply these changes to your calendar?</Body>
+                      {proposal.changes.map(
+                        ({ session_id, source_snapshot, patch }) => (
+                          <Card key={session_id} title={source_snapshot.title}>
+                            {patch.scheduled_date ? (
+                              <ProposalDateComparison
+                                original={source_snapshot.scheduled_date}
+                                proposed={patch.scheduled_date}
+                                sport={source_snapshot.sport}
+                              />
+                            ) : null}
+                            {patch.status === "skipped" && (
+                              <Body>
+                                Skip the workout scheduled for{" "}
+                                {source_snapshot.scheduled_date}.
+                              </Body>
+                            )}
+                          </Card>
+                        ),
+                      )}
+                      <Body>
+                        Plan version under review · {proposal.base_plan_version}
+                      </Body>
+                    </>
+                  ) : (
+                    <Field
+                      label="Why are you rejecting this proposal?"
+                      value={reason}
+                      onChangeText={setReason}
+                      maxLength={1000}
+                      editable={!busy}
+                      multiline
+                    />
+                  )}
+                  <Notice>{error}</Notice>
+                  <Action
+                    title={
+                      decision.kind === "approve"
+                        ? "Confirm calendar changes"
+                        : "Confirm rejection"
+                    }
+                    onPress={() => void submit(decision)}
+                    disabled={
+                      busy || (decision.kind === "reject" && !reason.trim())
+                    }
+                  />
+                  {Boolean(error) && (
+                    <Action
+                      title="Refresh proposals"
+                      variant="secondary"
+                      onPress={refreshAfterDecision}
+                      disabled={busy || loading}
+                    />
+                  )}
+                  <Action
+                    title="Cancel decision"
+                    variant="quiet"
+                    onPress={cancelDecision}
+                    disabled={busy}
+                  />
+                </Screen>
+              </View>
+            </Modal>
           )}
       </Card>
     );
@@ -211,10 +275,21 @@ export function PlanProposalReview({ children }: { children?: ReactNode }) {
 
   return (
     <>
+      {pending.length > 0 && (
+        <Card
+          title={
+            pending.length === 1
+              ? "One proposal needs your review"
+              : `${pending.length} proposals need your review`
+          }
+        >
+          <Body>Your calendar changes only after you approve a proposal.</Body>
+        </Card>
+      )}
       {pending.map(proposalCard)}
       {loading && <Body>Loading proposals…</Body>}
-      <Notice>{error || decisionMessage}</Notice>
-      {error ? (
+      {!decision && <Notice>{error || decisionMessage}</Notice>}
+      {!decision && error ? (
         <Action
           title="Refresh proposals"
           onPress={refreshAfterDecision}

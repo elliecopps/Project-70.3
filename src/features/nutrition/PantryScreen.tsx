@@ -5,6 +5,8 @@ import { Body, Card, Screen } from "../../components/ui/Screen";
 import { palette } from "../../components/ui/palette";
 import { backendConfig } from "../../lib/supabase";
 import { FuelingRehearsal } from "./FuelingRehearsal";
+import { useOptionalPlanner } from "../planner/PlannerProvider";
+import { todayInZone } from "../planner/schema";
 import {
   PantryItem,
   PantryItemInput,
@@ -29,10 +31,73 @@ const blank = (): PantryItemInput => ({
   use_by_date: "",
 });
 
+function NextPlannedRide() {
+  const planner = useOptionalPlanner();
+  const nextRide = planner?.sessions
+    .filter(
+      (session) =>
+        session.sport === "bike" &&
+        session.status === "planned" &&
+        session.scheduled_date >= todayInZone(session.time_zone) &&
+        !planner.activities.some(
+          ({ planned_session_id }) => planned_session_id === session.id,
+        ),
+    )
+    .sort(
+      (a, b) =>
+        a.scheduled_date.localeCompare(b.scheduled_date) ||
+        a.id.localeCompare(b.id),
+    )[0];
+  const duration = nextRide?.workout_steps.length
+    ? nextRide.workout_steps.every(
+        (step) => typeof step.durationMinutes === "number",
+      )
+      ? nextRide.workout_steps.reduce(
+          (sum, step) =>
+            sum + (step.durationMinutes ?? 0) * (step.repeats ?? 1),
+          0,
+        )
+      : null
+    : null;
+  return (
+    <Card title="Next planned bike session">
+      {!planner ? (
+        <Body>No upcoming ride details are available here.</Body>
+      ) : planner.loading ? (
+        <Body>Loading the scheduled ride…</Body>
+      ) : planner.error ? (
+        <Body>
+          Your schedule is unavailable. Ride details could not be loaded.
+        </Body>
+      ) : nextRide ? (
+        <>
+          <Text style={styles.name}>{nextRide.title}</Text>
+          <Body>
+            {new Date(
+              `${nextRide.scheduled_date}T12:00:00Z`,
+            ).toLocaleDateString(undefined, {
+              weekday: "short",
+              month: "short",
+              day: "numeric",
+              timeZone: "UTC",
+            })}
+            {duration !== null
+              ? ` · ${duration} min of planned work`
+              : " · Duration not entered"}
+          </Body>
+        </>
+      ) : (
+        <Body>No upcoming planned bike session.</Body>
+      )}
+    </Card>
+  );
+}
+
 export function PantryScreen() {
   const [items, setItems] = useState<PantryItem[]>([]);
   const [draft, setDraft] = useState<PantryItemInput>(blank());
   const [editing, setEditing] = useState<string | undefined>();
+  const [formOpen, setFormOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(backendConfig.mode === "connected");
   const [error, setError] = useState("");
@@ -90,6 +155,7 @@ export function PantryScreen() {
       );
       setDraft(blank());
       setEditing(undefined);
+      setFormOpen(false);
     } catch (cause) {
       if (!editing) setVerifyBeforeCreate(true);
       setError(
@@ -103,6 +169,7 @@ export function PantryScreen() {
   }
 
   function beginEdit(item: PantryItem) {
+    setFormOpen(true);
     setEditing(item.id);
     setDraft({
       name: item.name,
@@ -137,10 +204,11 @@ export function PantryScreen() {
   }
 
   return (
-    <Screen title="Nutrition" demo={!connected}>
+    <Screen title="Nutrition" eyebrow="FUEL & SUPPLIES" demo={!connected}>
+      <NextPlannedRide />
       <FuelingRehearsal />
       {!connected ? (
-        <Card title="Pantry inventory">
+        <Card title="Home inventory">
           <Body>
             No pantry items are recorded in this demo. Connect and sign in to
             keep a private inventory.
@@ -148,95 +216,119 @@ export function PantryScreen() {
         </Card>
       ) : (
         <>
-          <Card title={editing ? "Edit pantry item" : "Add pantry item"}>
-            <Field
-              label="Item name"
-              value={draft.name}
-              onChangeText={(name) => setDraft({ ...draft, name })}
-              maxLength={120}
-              editable={!busy}
-              placeholder="For example, oats"
-            />
-            <Field
-              label="Quantity (optional)"
-              value={draft.quantity_text ?? ""}
-              onChangeText={(quantity_text) =>
-                setDraft({ ...draft, quantity_text })
-              }
-              maxLength={80}
-              editable={!busy}
-              placeholder="For example, half a bag"
-            />
-            <Text style={styles.label}>Stored in</Text>
-            <View style={styles.options}>
-              {storageLocations.map((location) => (
-                <Pressable
-                  key={location}
-                  accessibilityRole="radio"
-                  accessibilityState={{
-                    checked: draft.storage_location === location,
-                    disabled: busy,
-                  }}
-                  disabled={busy}
-                  onPress={() =>
-                    setDraft({ ...draft, storage_location: location })
-                  }
-                  style={[
-                    styles.option,
-                    draft.storage_location === location && styles.selected,
-                  ]}
-                >
-                  <Text style={styles.optionText}>
-                    {storageNames[location]}
-                  </Text>
-                </Pressable>
-              ))}
-            </View>
-            <Field
-              label="Package use-by date (optional, YYYY-MM-DD)"
-              value={draft.use_by_date ?? ""}
-              onChangeText={(use_by_date) =>
-                setDraft({ ...draft, use_by_date })
-              }
-              maxLength={10}
-              editable={!busy}
-              placeholder="Leave blank if not provided"
-            />
-            <Body>
-              Use the date printed on the package when available. A blank date
-              means none was provided; storage safety depends on the product and
-              its conditions.
-            </Body>
-            <Notice>{error}</Notice>
-            {verifyBeforeCreate ? (
-              <Body>
-                Refresh and check your inventory before adding this item again.
-                Your form will stay filled in.
-              </Body>
-            ) : null}
+          <Card title="Your inventory">
             <Action
-              title={busy ? "Saving…" : editing ? "Save changes" : "Add item"}
-              onPress={() => void submit()}
-              disabled={
-                busy ||
-                loading ||
-                Boolean(loadError) ||
-                (verifyBeforeCreate && !editing)
+              title={
+                formOpen
+                  ? editing
+                    ? "Cancel edit"
+                    : "Close item form"
+                  : "Add inventory item"
               }
-            />
-            {editing ? (
-              <Action
-                title="Cancel edit"
-                onPress={() => {
+              variant="secondary"
+              onPress={() => {
+                setFormOpen((open) => !open);
+                if (formOpen) {
                   setDraft(blank());
                   setEditing(undefined);
                   setError("");
-                }}
-                disabled={busy}
-              />
-            ) : null}
+                }
+              }}
+              disabled={busy}
+            />
           </Card>
-          <Card title="Your inventory">
+          {formOpen ? (
+            <Card title={editing ? "Edit inventory item" : "Add to inventory"}>
+              <Field
+                label="Item name"
+                value={draft.name}
+                onChangeText={(name) => setDraft({ ...draft, name })}
+                maxLength={120}
+                editable={!busy}
+                placeholder="For example, oats"
+              />
+              <Field
+                label="Quantity (optional)"
+                value={draft.quantity_text ?? ""}
+                onChangeText={(quantity_text) =>
+                  setDraft({ ...draft, quantity_text })
+                }
+                maxLength={80}
+                editable={!busy}
+                placeholder="For example, half a bag"
+              />
+              <Text style={styles.label}>Stored in</Text>
+              <View style={styles.options}>
+                {storageLocations.map((location) => (
+                  <Pressable
+                    key={location}
+                    accessibilityRole="radio"
+                    accessibilityState={{
+                      checked: draft.storage_location === location,
+                      disabled: busy,
+                    }}
+                    disabled={busy}
+                    onPress={() =>
+                      setDraft({ ...draft, storage_location: location })
+                    }
+                    style={[
+                      styles.option,
+                      draft.storage_location === location && styles.selected,
+                    ]}
+                  >
+                    <Text style={styles.optionText}>
+                      {storageNames[location]}
+                    </Text>
+                  </Pressable>
+                ))}
+              </View>
+              <Field
+                label="Package use-by date (optional, YYYY-MM-DD)"
+                value={draft.use_by_date ?? ""}
+                onChangeText={(use_by_date) =>
+                  setDraft({ ...draft, use_by_date })
+                }
+                maxLength={10}
+                editable={!busy}
+                placeholder="Leave blank if not provided"
+              />
+              <Body>
+                Use the date printed on the package when available. A blank date
+                means none was provided; storage safety depends on the product
+                and its conditions.
+              </Body>
+              <Notice>{error}</Notice>
+              {verifyBeforeCreate ? (
+                <Body>
+                  Refresh and check your inventory before adding this item
+                  again. Your form will stay filled in.
+                </Body>
+              ) : null}
+              <Action
+                title={busy ? "Saving…" : editing ? "Save changes" : "Add item"}
+                onPress={() => void submit()}
+                disabled={
+                  busy ||
+                  loading ||
+                  Boolean(loadError) ||
+                  (verifyBeforeCreate && !editing)
+                }
+              />
+              {editing ? (
+                <Action
+                  title="Cancel edit"
+                  onPress={() => {
+                    setDraft(blank());
+                    setEditing(undefined);
+                    setFormOpen(false);
+                    setError("");
+                  }}
+                  disabled={busy}
+                />
+              ) : null}
+            </Card>
+          ) : null}
+          <Card>
             {loading ? (
               <Body>Loading your inventory…</Body>
             ) : items.length ? (
@@ -305,7 +397,15 @@ export function PantryScreen() {
                 </View>
               ))
             ) : loadError ? null : (
-              <Body>No pantry items yet. Add one above.</Body>
+              <View style={styles.empty}>
+                <Text style={styles.name}>
+                  No pantry items yet. Add one above.
+                </Text>
+                <Body>
+                  Add items you already have, with a quantity or package date if
+                  known.
+                </Body>
+              </View>
             )}
             {!loading && loadError ? <Notice>{loadError}</Notice> : null}
             {!loading ? (
@@ -313,6 +413,7 @@ export function PantryScreen() {
                 title={
                   loadError ? "Retry loading inventory" : "Refresh inventory"
                 }
+                variant="secondary"
                 disabled={busy}
                 onPress={() => {
                   setLoading(true);
@@ -352,6 +453,12 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   itemInfo: { flex: 1, gap: 3 },
+  empty: {
+    backgroundColor: palette.wash,
+    borderRadius: 12,
+    padding: 14,
+    gap: 5,
+  },
   name: { color: palette.ink, fontSize: 16, fontWeight: "700" },
   detail: { color: palette.muted, fontSize: 13 },
   actions: { gap: 12, justifyContent: "center" },

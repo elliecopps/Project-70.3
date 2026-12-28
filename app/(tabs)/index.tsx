@@ -37,28 +37,17 @@ function demoItem(
       .filter(Boolean)
       .join(" · ") || session.summary;
   const date = session.scheduledAt.date;
-  const time = session.scheduledAt.time;
   return {
     ...session,
     summary,
     dateLabel: dateLabel(date),
-    timeLabel: time ? time : "Time open",
-    timeZoneLabel:
-      session.scheduledAt.timeZone ===
-      Intl.DateTimeFormat().resolvedOptions().timeZone
-        ? undefined
-        : session.scheduledAt.timeZone,
   };
 }
 function DemoToday() {
   const router = useRouter();
   const sessions = useTrainingSessions()
     .map(demoItem)
-    .sort((a, b) =>
-      `${a.scheduledAt.date}T${a.scheduledAt.time}`.localeCompare(
-        `${b.scheduledAt.date}T${b.scheduledAt.time}`,
-      ),
-    );
+    .sort((a, b) => a.scheduledAt.date.localeCompare(b.scheduledAt.date));
   const today = "2026-12-30";
   const next = sessions.find((item) => item.scheduledAt.date === today);
   const later = next

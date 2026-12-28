@@ -180,8 +180,6 @@ it("puts pending changes before the conversation and folds away older decisions"
     screen.getByRole("button", { name: "Show proposal history" }),
   );
   expect(screen.getByText("Week of 2027-03-01 · approved")).toBeTruthy();
-  expect(
-    screen.getAllByText(/Original schedule: bike · 2027-03-11/),
-  ).toHaveLength(2);
-  expect(screen.getByText("Proposed: 2027-03-12")).toBeTruthy();
+  expect(screen.getByText(/Original schedule: bike · 2027-03-11/)).toBeTruthy();
+  expect(screen.getByText("Fri, Mar 12")).toBeTruthy();
 });

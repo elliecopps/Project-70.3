@@ -28,7 +28,10 @@ describe("training screen interactions", () => {
   it("can cancel a reschedule without changing shared state", async () => {
     await render(<Calendar />);
     await fireEvent.press(
-      screen.getByRole("button", { name: "07:00 Swim A · easy technique" }),
+      screen.getByRole("button", { name: /^Wed, Dec 30,/ }),
+    );
+    await fireEvent.press(
+      screen.getByRole("button", { name: "Swim A · easy technique, swim" }),
     );
     expect(screen.getByText("Move Swim A · easy technique")).toBeTruthy();
     await fireEvent.press(
@@ -40,7 +43,10 @@ describe("training screen interactions", () => {
   it("requires a date, confirms a move, and makes it visible on Today", async () => {
     const { unmount } = await render(<Calendar />);
     await fireEvent.press(
-      screen.getByRole("button", { name: "07:00 Swim A · easy technique" }),
+      screen.getByRole("button", { name: /^Wed, Dec 30,/ }),
+    );
+    await fireEvent.press(
+      screen.getByRole("button", { name: "Swim A · easy technique, swim" }),
     );
     const confirm = screen.getByRole("button", {
       name: "Confirm rescheduling",
@@ -54,7 +60,11 @@ describe("training screen interactions", () => {
     expect(trainingStore.getSnapshot()[0]?.scheduledAt.date).toBe("2027-01-01");
     await unmount();
     await render(<Today />);
-    expect(screen.getByText("Easy indoor ride")).toBeTruthy();
+    expect(
+      screen.getByRole("button", {
+        name: /Swim A · easy technique.*January 1/,
+      }),
+    ).toBeTruthy();
     expect(screen.getByText("Easy indoor ride")).toBeTruthy();
   });
 });

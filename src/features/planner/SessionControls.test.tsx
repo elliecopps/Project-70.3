@@ -148,7 +148,9 @@ it("retains the reviewed audit target when retrying after a lost response", asyn
     screen.getByRole("button", { name: "Review last manual schedule move" }),
   );
   expect(
-    await screen.findByText(/2027-01-06 \(UTC\) to 2027-01-05/),
+    await screen.findByText(
+      /schedule change from 2027-01-06 back to 2027-01-05/i,
+    ),
   ).toBeTruthy();
   await fireEvent.press(
     screen.getByRole("button", { name: "Confirm undo schedule move" }),

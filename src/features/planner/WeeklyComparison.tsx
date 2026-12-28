@@ -1,13 +1,25 @@
 import { useState } from "react";
+import type { ReactNode } from "react";
 import { useProfileTrainingSettings } from "../account/ProfileContext";
 import { StyleSheet, Text, View } from "react-native";
 import { Action } from "../../components/ui/Form";
 import { Body, Card } from "../../components/ui/Screen";
-import { weeklyTotals, weeklyTrainingRecord } from "./activities";
+import { palette } from "../../components/ui/palette";
+import {
+  activitiesInWeek,
+  weeklyTotals,
+  weeklyTrainingRecord,
+} from "./activities";
 import { usePlanner } from "./PlannerProvider";
 import { mondayOf, shiftDate, todayInZone } from "./schema";
 
 type Metric = "time" | "distance" | "count";
+type DaySummary = {
+  date: string;
+  activities: ReturnType<typeof activitiesInWeek>;
+  seconds: number;
+  meters: number;
+};
 const metrics: { key: Metric; label: string }[] = [
   { key: "time", label: "Time" },
   { key: "distance", label: "Distance" },
@@ -34,6 +46,20 @@ function weekRange(week: string) {
   return startYear === endYear
     ? `${day(week)} – ${day(end)}, ${endYear}`
     : `${day(week)}, ${startYear} – ${day(end)}, ${endYear}`;
+}
+
+function dayName(date: string) {
+  return new Date(`${date}T12:00:00Z`).toLocaleDateString(undefined, {
+    weekday: "short",
+    timeZone: "UTC",
+  });
+}
+
+function dayValueLabel(day: DaySummary, metric: Metric) {
+  if (metric === "time") return day.seconds ? formatDuration(day.seconds) : "—";
+  if (metric === "count") return String(day.activities.length);
+  if (day.activities.length === 0) return "—";
+  return day.meters ? `${day.meters.toLocaleString()} m` : "Unknown";
 }
 
 export function formatDuration(seconds: number) {
@@ -121,7 +147,7 @@ export function comparisonBarGeometry(actual: number, planned: number) {
   };
 }
 
-export function WeeklyComparison() {
+export function WeeklyComparison({ actions }: { actions?: ReactNode }) {
   const { sessions, activities } = usePlanner();
   const zone = useProfileTrainingSettings()?.time_zone;
   const [week, setWeek] = useState(() =>
@@ -132,6 +158,32 @@ export function WeeklyComparison() {
   const activeWeek = week || mondayOf(todayInZone(zone));
   const asOf = new Date();
   const totals = weeklyTotals(sessions, activities, activeWeek, zone, asOf);
+  const weekActivities = activitiesInWeek(activities, activeWeek, zone, asOf);
+  const dayStats: DaySummary[] = Array.from({ length: 7 }, (_, offset) => {
+    const date = shiftDate(activeWeek, offset);
+    const matching = weekActivities.filter(
+      (activity) => todayInZone(zone, new Date(activity.started_at)) === date,
+    );
+    return {
+      date,
+      activities: matching,
+      seconds: matching.reduce(
+        (sum, activity) => sum + activity.elapsed_seconds,
+        0,
+      ),
+      meters: matching.reduce(
+        (sum, activity) => sum + (activity.distance_meters ?? 0),
+        0,
+      ),
+    };
+  });
+  const dailyValue = (day: DaySummary) =>
+    metric === "time"
+      ? day.seconds / 60
+      : metric === "distance"
+        ? day.meters
+        : day.activities.length;
+  const maxDaily = Math.max(1, ...dayStats.map(dailyValue));
   const record = weeklyTrainingRecord(
     sessions,
     activities,
@@ -141,36 +193,91 @@ export function WeeklyComparison() {
   );
 
   return (
-    <Card title="Weekly comparison">
+    <Card>
       <View style={styles.navigation}>
         <Action
-          title="Previous week"
+          title="‹"
+          accessibilityLabel="Previous week"
+          variant="secondary"
           onPress={() => setWeek(shiftDate(activeWeek, -7))}
         />
         <Text accessibilityLiveRegion="polite" style={styles.range}>
           {weekRange(activeWeek)}
         </Text>
         <Action
-          title="Next week"
+          title="›"
+          accessibilityLabel="Next week"
+          variant="secondary"
           onPress={() => setWeek(shiftDate(activeWeek, 7))}
         />
       </View>
       <View
         accessibilityLabel="Comparison metric controls"
         style={styles.metrics}
+        accessibilityRole="tablist"
       >
         {metrics.map((option) => (
           <Action
             key={option.key}
             title={option.label}
             selected={metric === option.key}
+            variant={metric === option.key ? "primary" : "secondary"}
             onPress={() => setMetric(option.key)}
           />
         ))}
       </View>
+      <View style={styles.headline}>
+        <Text style={styles.headlineLabel}>
+          {metric === "time"
+            ? "TOTAL RECORDED TIME"
+            : metric === "count"
+              ? "ACTIVITIES RECORDED"
+              : "KNOWN RECORDED DISTANCE"}
+        </Text>
+        <Text accessibilityLiveRegion="polite" style={styles.headlineValue}>
+          {metric === "time"
+            ? formatDuration(
+                totals.reduce((sum, item) => sum + item.actualSeconds, 0),
+              )
+            : metric === "count"
+              ? `${totals.reduce((sum, item) => sum + item.completedCount, 0)}`
+              : `${weekActivities.reduce((sum, activity) => sum + (activity.distance_meters ?? 0), 0).toLocaleString()} m`}
+        </Text>
+        <Text style={styles.headlineDetail}>
+          {metric === "distance"
+            ? `${weekActivities.filter((activity) => activity.distance_meters === null).length} activities with unknown distance are excluded.`
+            : `Recorded during ${weekRange(activeWeek)}`}
+        </Text>
+      </View>
+      <View
+        accessibilityLabel={`${weekRange(activeWeek)} daily ${metric} values: ${dayStats
+          .map((day) => `${dayName(day.date)} ${dayValueLabel(day, metric)}`)
+          .join("; ")}`}
+        style={styles.dailyChart}
+      >
+        {dayStats.map((day) => {
+          const value = dailyValue(day);
+          const height =
+            value === 0 ? "2%" : `${Math.max(5, (value / maxDaily) * 100)}%`;
+          return (
+            <View key={day.date} style={styles.dayColumn}>
+              <Text style={styles.dayValue}>{dayValueLabel(day, metric)}</Text>
+              <View style={styles.dayTrack}>
+                <View style={[styles.dayBar, { height }]} />
+              </View>
+              <Text style={styles.dayName}>{dayName(day.date)}</Text>
+              <Text style={styles.dayDate}>{Number(day.date.slice(8))}</Text>
+            </View>
+          );
+        })}
+      </View>
+      {actions}
+      <Text accessibilityRole="header" style={styles.comparisonTitle}>
+        Recorded vs. planned
+      </Text>
       <Body>
-        Recorded values are compared with each sport’s own plan. Bars may pass
-        the marker.
+        Each sport keeps its own plan and unit. Bars can pass the planned
+        marker.
       </Body>
       {totals.map((total) => {
         const values = metricValues(total, metric);
@@ -191,9 +298,8 @@ export function WeeklyComparison() {
               <Text style={styles.sport}>
                 {total.sport[0].toUpperCase() + total.sport.slice(1)}
               </Text>
-              <Text style={styles.value}>
-                {values.actualLabel} / {values.plannedLabel}
-              </Text>
+              <Text style={styles.value}>{values.actualLabel}</Text>
+              <Text style={styles.planValue}>{values.plannedLabel}</Text>
             </View>
             <View style={styles.track}>
               <View
@@ -226,10 +332,7 @@ export function WeeklyComparison() {
               (a, b) =>
                 a.session.scheduled_date.localeCompare(
                   b.session.scheduled_date,
-                ) ||
-                (a.session.scheduled_time ?? "").localeCompare(
-                  b.session.scheduled_time ?? "",
-                ),
+                ) || a.session.id.localeCompare(b.session.id),
             )
             .map(({ session, activity }) => (
               <Body key={session.id}>
@@ -270,34 +373,105 @@ export function WeeklyComparison() {
         </Body>
       )}
       <Body>
-        Each sport uses its own scale; zero plans have no marker. Planned
-        metrics sum only entered step values and repeats. Missing values and
-        rest are not estimated. Swim distances use meters. Bike/run values use
-        meters below 1 km and kilometers above it, independent of profile units.
-        Unknown actual distances are excluded. Actuals use your athlete timezone
-        ({zone}); plans use scheduled local dates.
+        Each sport uses its own scale; the dark marker shows its planned value.
+        Planned metrics sum only entered step values and repeats. Missing values
+        and rest are not estimated. Swim distances use meters. Bike/run values
+        use meters below 1 km and kilometers above it, independent of profile
+        units. Unknown actual distances are excluded. Actuals use your athlete
+        timezone ({zone}); plans use scheduled local dates.
       </Body>
     </Card>
   );
 }
 
 const styles = StyleSheet.create({
+  dailyChart: {
+    height: 144,
+    flexDirection: "row",
+    alignItems: "stretch",
+    justifyContent: "space-between",
+    gap: 3,
+    paddingTop: 9,
+  },
+  dayColumn: {
+    flex: 1,
+    minWidth: 0,
+    alignItems: "center",
+    justifyContent: "flex-end",
+    gap: 3,
+  },
+  dayValue: {
+    color: palette.ink,
+    fontSize: 9,
+    minHeight: 14,
+    fontVariant: ["tabular-nums"],
+  },
+  dayTrack: {
+    width: "100%",
+    height: 82,
+    justifyContent: "flex-end",
+    backgroundColor: palette.wash,
+    borderBottomWidth: 1,
+    borderColor: palette.border,
+  },
+  dayBar: {
+    width: "68%",
+    alignSelf: "center",
+    minHeight: 2,
+    borderTopLeftRadius: 3,
+    borderTopRightRadius: 3,
+    backgroundColor: palette.forest,
+  },
+  dayName: { color: palette.muted, fontSize: 10, fontWeight: "700" },
+  dayDate: { color: palette.muted, fontSize: 9, fontVariant: ["tabular-nums"] },
+  comparisonTitle: {
+    color: palette.ink,
+    fontSize: 19,
+    fontWeight: "700",
+    paddingTop: 8,
+    borderTopWidth: 1,
+    borderTopColor: palette.border,
+  },
+  headline: {
+    backgroundColor: palette.wash,
+    borderRadius: 12,
+    padding: 14,
+    gap: 4,
+  },
+  headlineLabel: {
+    color: palette.muted,
+    fontSize: 10,
+    letterSpacing: 0.8,
+    fontWeight: "700",
+  },
+  headlineValue: {
+    color: palette.ink,
+    fontSize: 29,
+    lineHeight: 34,
+    fontWeight: "700",
+    fontVariant: ["tabular-nums"],
+  },
+  headlineDetail: { color: palette.muted, fontSize: 12, lineHeight: 18 },
   navigation: {
     flexDirection: "row",
-    flexWrap: "wrap",
     alignItems: "center",
     justifyContent: "space-between",
     gap: 8,
   },
   range: {
-    color: "#18352B",
+    color: palette.ink,
     fontSize: 16,
     fontWeight: "700",
     flexShrink: 1,
     textAlign: "center",
   },
   metrics: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  row: { gap: 5, paddingTop: 8 },
+  row: {
+    gap: 6,
+    paddingVertical: 11,
+    borderTopWidth: 1,
+    borderTopColor: palette.border,
+  },
   labels: {
     flexDirection: "row",
     flexWrap: "wrap",
@@ -306,28 +480,29 @@ const styles = StyleSheet.create({
     rowGap: 2,
   },
   sport: {
-    color: "#18352B",
+    color: palette.ink,
     fontSize: 16,
     fontWeight: "700",
     textTransform: "capitalize",
   },
-  value: { color: "#3D4C46", fontSize: 14, flexShrink: 1 },
+  value: { color: palette.ink, fontSize: 14, fontWeight: "700", flexShrink: 1 },
+  planValue: { color: palette.muted, fontSize: 12, flexShrink: 1 },
   track: {
     height: 14,
-    backgroundColor: "#E5E9E6",
-    borderRadius: 7,
+    backgroundColor: palette.wash,
+    borderRadius: 2,
     position: "relative",
     overflow: "visible",
   },
-  bar: { height: 14, borderRadius: 7 },
+  bar: { height: 10, borderRadius: 2, alignSelf: "center" },
   marker: {
     position: "absolute",
-    top: -4,
+    top: -3,
     width: 3,
-    height: 22,
+    height: 16,
     marginLeft: -1,
-    backgroundColor: "#18352B",
+    backgroundColor: palette.ink,
     borderRadius: 2,
   },
-  note: { color: "#586760", fontSize: 13, lineHeight: 18 },
+  note: { color: palette.muted, fontSize: 13, lineHeight: 18 },
 });

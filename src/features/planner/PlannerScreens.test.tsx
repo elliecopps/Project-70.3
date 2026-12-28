@@ -20,7 +20,7 @@ beforeEach(() => {
   mockPush.mockClear();
 });
 
-it("shares a confirmed date-only reschedule with Today and preserves state on failure", async () => {
+it("shares a confirmed server reschedule with Today and preserves state on failure", async () => {
   const date = todayInZone(Intl.DateTimeFormat().resolvedOptions().timeZone);
   const workout = {
     id: "40000000-0000-4000-8000-000000000004",
@@ -41,21 +41,19 @@ it("shares a confirmed date-only reschedule with Today and preserves state on fa
     </PlannerProvider>,
   );
   await fireEvent.press(
-    screen.getByRole("button", { name: "Reschedule workout" }),
+    screen.getByRole("button", { name: "Move workout: Personal swim" }),
   );
   await fireEvent.changeText(
-    screen.getByLabelText("New workout date (YYYY-MM-DD)"),
+    screen.getByLabelText("Destination date (YYYY-MM-DD)"),
     shiftDate(date, 1),
-  );
-  await fireEvent.changeText(
-    screen.getByDisplayValue(workout.title),
-    "Draft title",
   );
   await fireEvent.press(screen.getByRole("button", { name: "Confirm move" }));
   expect(
     await screen.findByText(/request could not be completed/),
   ).toBeTruthy();
-  expect(screen.getByDisplayValue("Draft title")).toBeTruthy();
+  expect(
+    screen.getByLabelText("Destination date (YYYY-MM-DD)").props.value,
+  ).toBe(shiftDate(date, 1));
   mockMove.mockResolvedValueOnce({
     ...workout,
     scheduled_date: shiftDate(date, 1),
@@ -63,9 +61,7 @@ it("shares a confirmed date-only reschedule with Today and preserves state on fa
   });
   await fireEvent.press(screen.getByRole("button", { name: "Confirm move" }));
   expect(await screen.findByText("Workout moved and saved.")).toBeTruthy();
-  expect(
-    screen.getByRole("button", { name: /Date only, Planned workout/ }),
-  ).toBeTruthy();
+  expect(mockMove).toHaveBeenLastCalledWith(workout, shiftDate(date, 1));
 });
 
 it("opens the dedicated workout detail for the personal Today workout", async () => {
@@ -121,10 +117,10 @@ it("explains stale schedule conflicts and keeps the move sheet open for review",
     </PlannerProvider>,
   );
   await fireEvent.press(
-    screen.getByRole("button", { name: "Reschedule workout" }),
+    screen.getByRole("button", { name: "Move workout: Personal swim" }),
   );
   await fireEvent.changeText(
-    screen.getByLabelText("New workout date (YYYY-MM-DD)"),
+    screen.getByLabelText("Destination date (YYYY-MM-DD)"),
     shiftDate(date, 1),
   );
   await fireEvent.press(screen.getByRole("button", { name: "Confirm move" }));
@@ -132,11 +128,11 @@ it("explains stale schedule conflicts and keeps the move sheet open for review",
     await screen.findByText(/changed since you opened Move.*refresh training/),
   ).toBeTruthy();
   expect(
-    screen.getByLabelText("New workout date (YYYY-MM-DD)").props.value,
+    screen.getByLabelText("Destination date (YYYY-MM-DD)").props.value,
   ).toBe(shiftDate(date, 1));
 });
 
-it("offers only a destination date and preserves cancel", async () => {
+it("opens untimed moves without assigning midnight or a default time and preserves cancel", async () => {
   const date = todayInZone(Intl.DateTimeFormat().resolvedOptions().timeZone);
   const workout = {
     id: "40000000-0000-4000-8000-000000000004",
@@ -155,11 +151,11 @@ it("offers only a destination date and preserves cancel", async () => {
     </PlannerProvider>,
   );
   await fireEvent.press(
-    screen.getByRole("button", { name: "Reschedule workout" }),
+    screen.getByRole("button", { name: "Move workout: Untimed strength" }),
   );
-  expect(screen.getByText(/Originally scheduled .* · UTC/)).toBeTruthy();
-  expect(screen.queryByLabelText(/New workout time/)).toBeNull();
-  expect(screen.getByText(/Proposed: .* · UTC/)).toBeTruthy();
+  expect(screen.getByText(`Originally scheduled ${date}`)).toBeTruthy();
+  expect(screen.getByText("BEFORE")).toBeTruthy();
+  expect(screen.getByText("AFTER")).toBeTruthy();
   expect(
     screen.getByRole("button", { name: "Confirm move" }).props
       .accessibilityState.disabled,
@@ -167,6 +163,47 @@ it("offers only a destination date and preserves cancel", async () => {
   await fireEvent.press(screen.getByRole("button", { name: "Cancel move" }));
   expect(mockMove).not.toHaveBeenCalled();
   expect(screen.queryByText("Move Untimed strength")).toBeNull();
+  expect(
+    screen.queryByRole("button", { name: "Mark workout skipped" }),
+  ).toBeNull();
+});
+
+it("keeps skip, restore, and undo controls behind an explicit Manage workout action", async () => {
+  const date = todayInZone(Intl.DateTimeFormat().resolvedOptions().timeZone);
+  const workout = {
+    id: "40000000-0000-4000-8000-000000000009",
+    title: "Personal swim",
+    sport: "swim",
+    scheduled_date: date,
+    scheduled_time: null,
+    time_zone: "UTC",
+    status: "planned",
+    workout_steps: [{ id: "main", label: "Easy", instruction: "Swim easily" }],
+  };
+  mockLoad.mockResolvedValue({ sessions: [workout], goal: null });
+  await render(
+    <PlannerProvider>
+      <PersonalCalendar />
+    </PlannerProvider>,
+  );
+  expect(
+    screen.getByRole("button", { name: "Manage workout: Personal swim" }),
+  ).toBeTruthy();
+  await fireEvent.press(
+    screen.getByRole("button", { name: "Manage workout: Personal swim" }),
+  );
+  expect(
+    screen.getByRole("button", { name: "Mark workout skipped" }),
+  ).toBeTruthy();
+  expect(
+    screen.getByRole("button", { name: "Review last manual schedule move" }),
+  ).toBeTruthy();
+  await fireEvent.press(
+    screen.getByRole("button", { name: "Close workout editor" }),
+  );
+  expect(
+    screen.queryByRole("button", { name: "Mark workout skipped" }),
+  ).toBeNull();
 });
 
 it("allows a date-only move to preserve an untimed session", async () => {
@@ -190,10 +227,10 @@ it("allows a date-only move to preserve an untimed session", async () => {
     </PlannerProvider>,
   );
   await fireEvent.press(
-    screen.getByRole("button", { name: "Reschedule workout" }),
+    screen.getByRole("button", { name: "Move workout: Untimed strength" }),
   );
   await fireEvent.changeText(
-    screen.getByLabelText("New workout date (YYYY-MM-DD)"),
+    screen.getByLabelText("Destination date (YYYY-MM-DD)"),
     newDate,
   );
   await fireEvent.press(screen.getByRole("button", { name: "Confirm move" }));
@@ -201,7 +238,7 @@ it("allows a date-only move to preserve an untimed session", async () => {
   expect(await screen.findByText("Workout moved and saved.")).toBeTruthy();
 });
 
-it("drops a legacy time when moving a legacy session by date", async () => {
+it("converts legacy timed sessions to the day-only schedule when moved", async () => {
   const date = todayInZone(Intl.DateTimeFormat().resolvedOptions().timeZone);
   const workout = {
     id: "40000000-0000-4000-8000-000000000004",
@@ -215,17 +252,21 @@ it("drops a legacy time when moving a legacy session by date", async () => {
   };
   mockLoad.mockResolvedValue({ sessions: [workout], goal: null });
   const newDate = shiftDate(date, 1);
-  mockMove.mockResolvedValueOnce({ ...workout, scheduled_date: newDate });
+  mockMove.mockResolvedValueOnce({
+    ...workout,
+    scheduled_date: newDate,
+    scheduled_time: null,
+  });
   await render(
     <PlannerProvider>
       <PersonalCalendar />
     </PlannerProvider>,
   );
   await fireEvent.press(
-    screen.getByRole("button", { name: "Reschedule workout" }),
+    screen.getByRole("button", { name: "Move workout: Timed swim" }),
   );
   await fireEvent.changeText(
-    screen.getByLabelText("New workout date (YYYY-MM-DD)"),
+    screen.getByLabelText("Destination date (YYYY-MM-DD)"),
     newDate,
   );
   await fireEvent.press(screen.getByRole("button", { name: "Confirm move" }));
