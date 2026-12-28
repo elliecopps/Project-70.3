@@ -351,7 +351,8 @@ begin
       and latest_change.previous_time is not distinct from p_expected_time
       and latest_change.previous_time_zone is not distinct from p_expected_time_zone
       and latest_change.new_date = p_scheduled_date
-      and latest_change.new_time is null and latest_change.new_time_zone = p_time_zone then
+      and (latest_change.new_time is null or latest_change.new_time = p_scheduled_time)
+      and latest_change.new_time_zone = p_time_zone then
       return current_session;
     end if;
   end if;
