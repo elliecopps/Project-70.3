@@ -213,7 +213,7 @@ export function TrainingPositionCard() {
             disabled={saving}
           />
           <Notice>{error || message}</Notice>
-          {error && (
+          {Boolean(error) && (
             <Action
               title="Reload saved position"
               onPress={reloadPosition}
