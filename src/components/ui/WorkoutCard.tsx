@@ -12,12 +12,10 @@ export function WorkoutCard({
   session,
   action,
   demo = true,
-  scheduledTimeLabel,
   onDetail,
 }: {
   session: PlannedSession;
   demo?: boolean;
-  scheduledTimeLabel?: string;
   onDetail: () => void;
   action?: { label: string; onPress: () => void; disabled?: boolean };
 }) {
@@ -28,10 +26,10 @@ export function WorkoutCard({
           style={[styles.dot, { backgroundColor: sportColor[session.sport] }]}
         />
         <View style={styles.content}>
+          <Text style={styles.sport}>{session.sport}</Text>
           <Text style={styles.title}>{session.title}</Text>
           <Text style={styles.meta}>{session.summary}</Text>
           <Text style={styles.meta}>
-            {scheduledTimeLabel ?? session.scheduledAt.time} ·{" "}
             {demo ? "Planned demo session" : "Scheduled workout"}
           </Text>
         </View>
@@ -62,6 +60,12 @@ const styles = StyleSheet.create({
   row: { flexDirection: "row", gap: 12, alignItems: "flex-start" },
   dot: { width: 12, height: 12, borderRadius: 8, marginTop: 5 },
   content: { flex: 1, gap: 3 },
+  sport: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: palette.muted,
+    textTransform: "capitalize",
+  },
   title: { fontSize: 17, fontWeight: "700", color: palette.ink },
   meta: { fontSize: 13, color: palette.muted },
   button: { minHeight: 44, justifyContent: "center" },

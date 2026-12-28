@@ -227,11 +227,7 @@ export function SessionControls({
         Edit title and structured steps below. Dates are changed only through
         confirmed rescheduling.
       </Body>
-      <Body>
-        Scheduled {session.scheduled_date} ·{" "}
-        {session.scheduled_time?.slice(0, 5) ?? "Time open"} ·{" "}
-        {session.time_zone}
-      </Body>
+      <Body>Scheduled {session.scheduled_date}</Body>
       <Field
         label="Workout title"
         value={title}
@@ -321,6 +317,7 @@ export function SessionControls({
               ? "Mark workout skipped"
               : "Restore skipped workout"
           }
+          variant="secondary"
           onPress={() => void save(true)}
           disabled={busy || disabled}
         />
@@ -328,19 +325,18 @@ export function SessionControls({
       {!detailsOnly && undoTarget ? (
         <>
           <Body>
-            Confirm schedule change: {undoTarget.currentDate} at{" "}
-            {undoTarget.currentTime ?? "no set time"} (
-            {undoTarget.currentTimeZone}) to {undoTarget.previousDate} at{" "}
-            {undoTarget.previousTime ?? "no set time"} (
-            {undoTarget.previousTimeZone}).
+            Confirm schedule change from {undoTarget.currentDate} back to{" "}
+            {undoTarget.previousDate}?
           </Body>
           <Action
             title="Confirm undo schedule move"
+            variant="primary"
             onPress={() => void undo()}
             disabled={busy || disabled}
           />
           <Action
             title="Cancel undo"
+            variant="secondary"
             onPress={() => setUndoTarget(null)}
             disabled={busy}
           />
@@ -348,6 +344,7 @@ export function SessionControls({
       ) : !detailsOnly ? (
         <Action
           title="Review last manual schedule move"
+          variant="secondary"
           onPress={() => void reviewUndo()}
           disabled={busy || disabled}
         />
@@ -381,6 +378,7 @@ export function SessionControls({
           title={
             hasUnsavedEdits ? "Discard unsaved edits" : "Close workout editor"
           }
+          variant="quiet"
           onPress={onCloseEditor}
           disabled={busy}
         />

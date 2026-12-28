@@ -3,7 +3,6 @@ export type LocalDate = `${number}-${number}-${number}`;
 export type LocalTime = `${number}:${number}`;
 export type ScheduledAt = Readonly<{
   date: LocalDate;
-  time: LocalTime;
   timeZone: string;
 }>;
 export const demoTimeZone = "America/Chicago";
@@ -28,7 +27,7 @@ export type PlannedSession = Readonly<{
 const initialSessions: readonly PlannedSession[] = [
   {
     id: "demo-swim",
-    scheduledAt: { date: "2026-12-30", time: "07:00", timeZone: demoTimeZone },
+    scheduledAt: { date: "2026-12-30", timeZone: demoTimeZone },
     sport: "swim",
     title: "Swim A · easy technique",
     summary: "600 m · 25 m pool",
@@ -59,7 +58,7 @@ const initialSessions: readonly PlannedSession[] = [
   },
   {
     id: "demo-bike",
-    scheduledAt: { date: "2026-12-31", time: "17:30", timeZone: demoTimeZone },
+    scheduledAt: { date: "2026-12-31", timeZone: demoTimeZone },
     sport: "bike",
     title: "Easy indoor ride",
     summary: "30 min · comfortable effort",
@@ -75,7 +74,7 @@ const initialSessions: readonly PlannedSession[] = [
   },
   {
     id: "demo-run",
-    scheduledAt: { date: "2027-01-01", time: "09:00", timeZone: demoTimeZone },
+    scheduledAt: { date: "2027-01-01", timeZone: demoTimeZone },
     sport: "run",
     title: "Your self-directed run",
     summary: "Run session chosen by you",
@@ -90,7 +89,7 @@ const initialSessions: readonly PlannedSession[] = [
   },
   {
     id: "demo-lift",
-    scheduledAt: { date: "2027-01-02", time: "10:00", timeZone: demoTimeZone },
+    scheduledAt: { date: "2027-01-02", timeZone: demoTimeZone },
     sport: "strength",
     title: "Lift B",
     summary: "About 20 min",
@@ -111,7 +110,7 @@ const initialSessions: readonly PlannedSession[] = [
   },
   {
     id: "demo-long-bike",
-    scheduledAt: { date: "2027-01-03", time: "09:00", timeZone: demoTimeZone },
+    scheduledAt: { date: "2027-01-03", timeZone: demoTimeZone },
     sport: "bike",
     title: "Long easy ride",
     summary: "60 min · conversational",

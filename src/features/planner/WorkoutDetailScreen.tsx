@@ -9,7 +9,7 @@ import { usePlanner } from "./PlannerProvider";
 import { SessionRow } from "./schema";
 import { PlannedSession, Sport } from "../training/model";
 import { useTrainingSessions } from "../../app-state/useTrainingSessions";
-import { Body, Card, Screen } from "../../components/ui/Screen";
+import { Body, Screen } from "../../components/ui/Screen";
 import { Action, Notice } from "../../components/ui/Form";
 import { palette } from "../../components/ui/palette";
 import { supabase } from "../../lib/supabase";
@@ -20,11 +20,17 @@ const sports: Record<Sport, string> = {
   run: "Run",
   strength: "Strength",
 };
+const sportColor: Record<Sport, string> = {
+  swim: "#176C8C",
+  bike: "#79521D",
+  run: "#2B6A4B",
+  strength: "#655086",
+};
 type WorkoutView = Pick<
   PlannedSession,
   "title" | "sport" | "steps" | "poolLengthMeters"
 > & {
-  scheduledAt: { date: string; time: string | null; timeZone: string };
+  scheduledAt: { date: string };
 };
 function dateLabel(date: string) {
   return new Date(`${date}T12:00:00Z`).toLocaleDateString("en-US", {
@@ -58,36 +64,55 @@ function Summary({
   )
     ? minutes
     : 0;
+  const totalDistance =
+    totalMeters > 0 ? `${totalMeters.toLocaleString()} m` : null;
+  const totalDuration = totalMinutes > 0 ? `${totalMinutes} min` : null;
   return (
-    <View style={styles.hero}>
-      <Text style={styles.sport}>{sports[session.sport]}</Text>
+    <View style={styles.summary}>
+      <Text style={styles.date}>
+        {dateLabel(session.scheduledAt.date).toUpperCase()}
+      </Text>
       <Text accessibilityRole="header" style={styles.title}>
         {session.title}
       </Text>
-      <Text style={styles.meta}>{dateLabel(session.scheduledAt.date)}</Text>
-      <Text style={styles.meta}>
-        {session.scheduledAt.time
-          ? `Scheduled ${session.scheduledAt.time}`
-          : "Time open"}{" "}
-        · {session.scheduledAt.timeZone}
-      </Text>
-      {status && <Text style={styles.meta}>{status}</Text>}
-      {(totalMeters > 0 || totalMinutes > 0) && (
-        <Text style={styles.total}>
-          {[
-            totalMeters > 0 ? `${totalMeters.toLocaleString()} m` : "",
-            totalMinutes > 0 ? `${totalMinutes} min of work` : "",
-          ]
-            .filter(Boolean)
-            .join(" · ")}
-        </Text>
-      )}
+      <View
+        style={[
+          styles.sportPill,
+          { backgroundColor: sportColor[session.sport] },
+        ]}
+      >
+        <Text style={styles.sport}>{sports[session.sport]}</Text>
+      </View>
+      <View style={styles.facts}>
+        {totalDistance && (
+          <View style={styles.fact}>
+            <Text style={styles.factValue}>{totalDistance}</Text>
+            <Text style={styles.factLabel}>Distance</Text>
+          </View>
+        )}
+        {totalDuration && (
+          <View style={styles.fact}>
+            <Text style={styles.factValue}>{totalDuration}</Text>
+            <Text style={styles.factLabel}>Planned</Text>
+          </View>
+        )}
+        {session.poolLengthMeters && session.sport === "swim" && (
+          <View style={styles.fact}>
+            <Text style={styles.factValue}>{session.poolLengthMeters} m</Text>
+            <Text style={styles.factLabel}>Pool</Text>
+          </View>
+        )}
+      </View>
+      {status && <Text style={styles.status}>{status}</Text>}
     </View>
   );
 }
 function StepList({ session }: { session: WorkoutView }) {
   return (
-    <Card title="Workout">
+    <View style={styles.stepList}>
+      <Text accessibilityRole="header" style={styles.stepHeading}>
+        Workout steps
+      </Text>
       {session.steps.map((step, index) => {
         const measure = [
           step.distanceMeters != null ? `${step.distanceMeters} m` : "",
@@ -107,26 +132,36 @@ function StepList({ session }: { session: WorkoutView }) {
           session.sport === "swim" ? session.poolLengthMeters : undefined;
         const lengths =
           length && step.distanceMeters ? step.distanceMeters / length : null;
+        const displayedStructure = [
+          structure
+            ? `${structure}${
+                lengths && Number.isInteger(lengths)
+                  ? ` · ${lengths} ${lengths === 1 ? "length" : "lengths"}${step.repeats != null ? " each" : ""}${length ? ` · ${length} m pool` : ""}`
+                  : ""
+              }`
+            : "",
+          step.restSeconds != null ? `${step.restSeconds} sec rest` : "",
+        ]
+          .filter(Boolean)
+          .join(" · ");
         return (
           <View key={step.id} style={styles.step}>
-            <Text accessibilityRole="header" style={styles.stepTitle}>
-              {index + 1}. {step.label}
-            </Text>
-            {structure ? <Text style={styles.detail}>{structure}</Text> : null}
-            {lengths && Number.isInteger(lengths) ? (
-              <Text style={styles.detail}>
-                {lengths} {lengths === 1 ? "length" : "lengths"}
-                {step.repeats != null ? " each" : ""} · {length} m pool
+            <View style={styles.stepIndex}>
+              <Text style={styles.stepIndexText}>{index + 1}</Text>
+            </View>
+            <View style={styles.stepCopy}>
+              <Text accessibilityRole="header" style={styles.stepTitle}>
+                {step.label}
               </Text>
-            ) : null}
-            {step.restSeconds != null ? (
-              <Text style={styles.detail}>Rest {step.restSeconds} seconds</Text>
-            ) : null}
-            <Text style={styles.instruction}>{step.instruction}</Text>
+              {displayedStructure ? (
+                <Text style={styles.detail}>{displayedStructure}</Text>
+              ) : null}
+              <Text style={styles.instruction}>{step.instruction}</Text>
+            </View>
           </View>
         );
       })}
-    </Card>
+    </View>
   );
 }
 function BackAction() {
@@ -206,6 +241,7 @@ function OwnedDetail({ id }: { id: string }) {
       ) : (
         <Action
           title="Edit workout"
+          variant="secondary"
           onPress={() => setEditing(true)}
           disabled={recording || loading || Boolean(error)}
         />
@@ -213,6 +249,7 @@ function OwnedDetail({ id }: { id: string }) {
       {session.status !== "skipped" && !actual && !recording && !editing && (
         <Action
           title="Record activity"
+          variant="primary"
           disabled={loading || Boolean(error)}
           onPress={() => setRecording(true)}
         />
@@ -251,8 +288,6 @@ function toPlanned(
     title: row.title,
     scheduledAt: {
       date: row.scheduled_date,
-      time: row.scheduled_time?.slice(0, 5) ?? null,
-      timeZone: row.time_zone,
     },
     steps: row.workout_steps,
     poolLengthMeters,
@@ -287,6 +322,7 @@ export default function WorkoutDetailRoute() {
   return supabase ? <OwnedDetail key={id} id={id} /> : <DemoDetail id={id} />;
 }
 const styles = StyleSheet.create({
+  summary: { gap: 9, paddingBottom: 12 },
   textAction: {
     minHeight: 48,
     justifyContent: "center",
@@ -294,23 +330,80 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
   },
   textActionLabel: { color: palette.forest, fontSize: 16, fontWeight: "700" },
-  hero: {
-    backgroundColor: palette.forest,
-    borderRadius: 20,
-    padding: 20,
-    gap: 8,
+  date: {
+    color: palette.muted,
+    fontSize: 12,
+    lineHeight: 16,
+    letterSpacing: 1,
+    fontWeight: "700",
   },
-  sport: { color: "#D9E9DC", fontWeight: "700", fontSize: 14 },
-  title: { color: "white", fontSize: 27, lineHeight: 34, fontWeight: "700" },
-  meta: { color: "#E6EFE8", fontSize: 15, lineHeight: 22 },
-  total: { color: "white", fontWeight: "700", fontSize: 19, marginTop: 4 },
+  title: {
+    color: palette.ink,
+    fontSize: 34,
+    lineHeight: 39,
+    fontWeight: "700",
+    letterSpacing: -0.5,
+  },
+  sportPill: {
+    alignSelf: "flex-start",
+    borderRadius: 20,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
+  sport: { color: "#FFFFFF", fontWeight: "700", fontSize: 13 },
+  facts: { flexDirection: "row", marginTop: 8, marginBottom: 4 },
+  fact: {
+    flex: 1,
+    gap: 2,
+    borderRightWidth: 1,
+    borderRightColor: palette.border,
+    paddingHorizontal: 10,
+  },
+  factValue: {
+    color: palette.ink,
+    fontSize: 18,
+    lineHeight: 24,
+    fontWeight: "700",
+    fontVariant: ["tabular-nums"],
+  },
+  factLabel: { color: palette.muted, fontSize: 12, lineHeight: 16 },
+  status: { color: palette.muted, fontSize: 14, lineHeight: 20 },
+  stepList: { gap: 0 },
+  stepHeading: {
+    color: palette.ink,
+    fontSize: 21,
+    lineHeight: 27,
+    fontWeight: "700",
+    paddingBottom: 9,
+    borderBottomWidth: 1,
+    borderBottomColor: palette.border,
+  },
   step: {
     borderTopColor: palette.border,
     borderTopWidth: 1,
-    paddingTop: 10,
+    paddingTop: 12,
+    paddingBottom: 12,
     gap: 5,
+    flexDirection: "row",
+    alignItems: "flex-start",
   },
+  stepIndex: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: "#E8EADF",
+    alignItems: "center",
+    justifyContent: "center",
+    marginRight: 10,
+  },
+  stepIndexText: { color: palette.ink, fontSize: 14, fontWeight: "700" },
+  stepCopy: { flex: 1, gap: 5 },
   stepTitle: { fontSize: 17, fontWeight: "700", color: palette.ink },
-  detail: { fontSize: 15, color: palette.forest, fontWeight: "600" },
+  detail: {
+    fontSize: 14,
+    lineHeight: 20,
+    color: palette.forest,
+    fontWeight: "700",
+  },
   instruction: { fontSize: 16, lineHeight: 24, color: palette.ink },
 });

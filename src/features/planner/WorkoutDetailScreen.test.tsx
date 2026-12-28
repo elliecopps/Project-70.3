@@ -93,12 +93,12 @@ it("opens the structured editor directly from workout detail", async () => {
 
 it("shows ordered swim blocks, repeats, rest, and lengths from the explicit demo pool", async () => {
   await render(<WorkoutDetailRoute />);
-  expect(screen.getByRole("header", { name: "1. Warm up" })).toBeTruthy();
-  expect(screen.getByRole("header", { name: "2. Technique" })).toBeTruthy();
-  expect(screen.getByRole("header", { name: "3. Cool down" })).toBeTruthy();
-  expect(screen.getByText("8 × 50 m")).toBeTruthy();
-  expect(screen.getByText("Rest 20 seconds")).toBeTruthy();
-  expect(screen.getByText("2 lengths each · 25 m pool")).toBeTruthy();
+  expect(screen.getByRole("header", { name: "Warm up" })).toBeTruthy();
+  expect(screen.getByRole("header", { name: "Technique" })).toBeTruthy();
+  expect(screen.getByRole("header", { name: "Cool down" })).toBeTruthy();
+  expect(screen.getByText(/8 × 50 m/)).toBeTruthy();
+  expect(screen.getByText(/20 sec rest/)).toBeTruthy();
+  expect(screen.getByText(/2 lengths each · 25 m pool/)).toBeTruthy();
   expect(screen.getByText(/loose fist/)).toBeTruthy();
 });
 
@@ -107,8 +107,8 @@ it("keeps recording recovery open after a linked actual arrives", async () => {
   mockId = mockSession.id;
   try {
     const { rerender } = await render(<WorkoutDetailRoute />);
-    expect(screen.getByText("Time open · America/Chicago")).toBeTruthy();
-    expect(screen.getByText("Rest 0 seconds")).toBeTruthy();
+    expect(screen.getByText(/Monday, January 4, 2027/i)).toBeTruthy();
+    expect(screen.getByText(/0 sec rest/)).toBeTruthy();
     await fireEvent.press(
       screen.getByRole("button", { name: "Record activity" }),
     );
@@ -165,7 +165,7 @@ it("shows whole pool lengths only when a connected swimmer has a saved pool leng
         <WorkoutDetailRoute />
       </ProfileProvider>,
     );
-    expect(screen.getByText("2 lengths each · 50 m pool")).toBeTruthy();
+    expect(screen.getByText(/2 lengths each · 50 m pool/)).toBeTruthy();
     await rerender(
       <ProfileProvider
         settings={{ time_zone: "America/Chicago", pool_length_m: null }}
@@ -175,6 +175,33 @@ it("shows whole pool lengths only when a connected swimmer has a saved pool leng
     );
     expect(screen.getByText("3 × 100 m")).toBeTruthy();
     expect(screen.queryByText(/lengths each/)).toBeNull();
+  } finally {
+    mockConnected = false;
+    mockId = "demo-swim";
+    mockSession = ride;
+  }
+});
+
+it("shows an instruction-only step rest cue even without a distance or duration", async () => {
+  mockConnected = true;
+  mockSession = {
+    ...ride,
+    workout_steps: [
+      {
+        id: "rest-cue",
+        label: "Settle and recover",
+        instruction: "Pause before starting the next block.",
+        restSeconds: 15,
+      },
+    ],
+  };
+  mockId = mockSession.id;
+  try {
+    await render(<WorkoutDetailRoute />);
+    expect(screen.getByText(/15 sec rest/)).toBeTruthy();
+    expect(
+      screen.getByText("Pause before starting the next block."),
+    ).toBeTruthy();
   } finally {
     mockConnected = false;
     mockId = "demo-swim";

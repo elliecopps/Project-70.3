@@ -29,7 +29,6 @@ describe("date-based training schedule", () => {
     const stopCalendar = store.subscribe(calendarReader);
     store.moveSession("demo-swim", {
       date: "2027-01-01",
-      time: "07:00",
       timeZone: "America/Chicago",
     });
     expect(todayReader).toHaveBeenCalledTimes(1);
@@ -40,18 +39,16 @@ describe("date-based training schedule", () => {
     stopCalendar();
   });
 
-  it("moves one session while preserving its local scheduled time and other records", () => {
+  it("moves one session by date while preserving its timezone and other records", () => {
     const store = createTrainingStore(demoSessions);
     const bike = store.getSnapshot()[1];
     expect(bike).toBeDefined();
     store.moveSession("demo-bike", {
       date: "2027-01-02",
-      time: "17:30",
       timeZone: "America/Chicago",
     });
     expect(store.getSnapshot()[1]?.scheduledAt).toEqual({
       date: "2027-01-02",
-      time: "17:30",
       timeZone: "America/Chicago",
     });
     expect(store.getSnapshot()[0]).toEqual(demoSessions[0]);
@@ -62,7 +59,6 @@ describe("date-based training schedule", () => {
     expect(() =>
       store.moveSession("missing", {
         date: "2027-01-01",
-        time: "09:00",
         timeZone: "America/Chicago",
       }),
     ).toThrow("Session not found");
