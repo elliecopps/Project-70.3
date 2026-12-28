@@ -57,6 +57,40 @@ jest.mock("./PlannerProvider", () => ({
   }),
 }));
 
+it("opens the structured editor directly from workout detail", async () => {
+  mockConnected = true;
+  mockId = mockSession.id;
+  try {
+    await render(<WorkoutDetailRoute />);
+    await fireEvent.press(screen.getByRole("button", { name: "Edit workout" }));
+    expect(screen.getByLabelText("Step 1 name").props.value).toBe("Warm up");
+    await fireEvent.changeText(screen.getByLabelText("Step 1 name"), "Draft");
+    expect(
+      screen.getByRole("button", { name: "Discard unsaved edits" }),
+    ).toBeTruthy();
+    expect(
+      screen.getByLabelText("Step 2 rest in seconds (optional)").props.value,
+    ).toBe("0");
+    expect(
+      screen.getByRole("button", { name: "Save workout details" }),
+    ).toBeTruthy();
+    expect(
+      screen.queryByRole("button", { name: "Mark workout skipped" }),
+    ).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: "Record actual activity" }),
+    ).toBeNull();
+    await fireEvent.press(
+      screen.getByRole("button", { name: "Discard unsaved edits" }),
+    );
+    await fireEvent.press(screen.getByRole("button", { name: "Edit workout" }));
+    expect(screen.getByLabelText("Step 1 name")).toHaveProp("value", "Warm up");
+  } finally {
+    mockConnected = false;
+    mockId = "demo-swim";
+  }
+});
+
 it("shows ordered swim blocks, repeats, rest, and lengths from the explicit demo pool", async () => {
   await render(<WorkoutDetailRoute />);
   expect(screen.getByRole("header", { name: "1. Warm up" })).toBeTruthy();

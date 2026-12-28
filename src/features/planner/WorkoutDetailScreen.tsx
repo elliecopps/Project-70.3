@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { ActivityForm } from "./ActivityForm";
+import { SessionControls } from "./SessionControls";
 import { WorkoutExport } from "./WorkoutExport";
 import { usePlanner } from "./PlannerProvider";
 import { SessionRow } from "./schema";
@@ -147,6 +148,7 @@ function OwnedDetail({ id }: { id: string }) {
   const router = useRouter();
   const { sessions, activities, loading, error, reload } = usePlanner();
   const [recording, setRecording] = useState(false);
+  const [editing, setEditing] = useState(false);
   const poolLengthMeters =
     useProfileTrainingSettings()?.pool_length_m ?? undefined;
   const session = sessions.find((row) => row.id === id);
@@ -193,7 +195,22 @@ function OwnedDetail({ id }: { id: string }) {
         }
       />
       <StepList session={view} />
-      {session.status !== "skipped" && !actual && !recording && (
+      {editing ? (
+        <SessionControls
+          key={session.id}
+          session={session}
+          detailsOnly
+          onCloseEditor={() => setEditing(false)}
+          disabled={loading || Boolean(error)}
+        />
+      ) : (
+        <Action
+          title="Edit workout"
+          onPress={() => setEditing(true)}
+          disabled={recording || loading || Boolean(error)}
+        />
+      )}
+      {session.status !== "skipped" && !actual && !recording && !editing && (
         <Action
           title="Record activity"
           disabled={loading || Boolean(error)}

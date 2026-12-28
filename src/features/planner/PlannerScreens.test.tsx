@@ -48,16 +48,14 @@ it("shares a confirmed server reschedule with Today and preserves state on failu
     "09:00",
   );
   await fireEvent.changeText(
-    screen.getByLabelText("Edit workout title"),
+    screen.getByDisplayValue(workout.title),
     "Draft title",
   );
   await fireEvent.press(screen.getByRole("button", { name: "Confirm move" }));
   expect(
     await screen.findByText(/request could not be completed/),
   ).toBeTruthy();
-  expect(screen.getByLabelText("Edit workout title").props.value).toBe(
-    "Draft title",
-  );
+  expect(screen.getByDisplayValue("Draft title")).toBeTruthy();
   mockMove.mockResolvedValueOnce({ ...workout, scheduled_time: "09:00" });
   await fireEvent.press(screen.getByRole("button", { name: "Confirm move" }));
   expect(await screen.findByText("Workout moved and saved.")).toBeTruthy();
