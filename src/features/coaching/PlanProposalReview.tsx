@@ -4,6 +4,7 @@ import { Body, Card } from "../../components/ui/Screen";
 import { usePlanner } from "../planner/PlannerProvider";
 import { WeeklyRecoveryDraft } from "./WeeklyRecoveryDraft";
 import { ManualWeekMoveDraft } from "./ManualWeekMoveDraft";
+import { ProposalDateComparison } from "./ProposalDateComparison";
 import {
   approvePlanProposal,
   loadPlanProposals,
@@ -104,44 +105,45 @@ export function PlanProposalReview({ children }: { children?: ReactNode }) {
   );
 
   function proposalCard(proposal: PlanProposal) {
+    const requiresNewDraft =
+      proposal.status === "pending" &&
+      proposal.changes.some(
+        ({ source_snapshot, patch }) =>
+          source_snapshot.scheduled_time !== null ||
+          patch.scheduled_time !== undefined,
+      );
     return (
       <Card
         key={proposal.id}
         title={
           proposal.status === "pending"
-            ? `Review week of ${proposal.week_start}`
+            ? proposal.reason
             : `Week of ${proposal.week_start} · ${proposal.status}`
         }
       >
-        <Body>{proposal.reason}</Body>
+        <Body>{`Review week of ${proposal.week_start}`}</Body>
+        {proposal.status !== "pending" && <Body>{proposal.reason}</Body>}
         <Body>{proposal.explanation}</Body>
         {proposal.rejection_reason && (
           <Body>Reason you declined: {proposal.rejection_reason}</Body>
         )}
         {proposal.changes.map(
           ({ session_id, source_snapshot: source, patch }) => {
-            const afterDate = patch.scheduled_date ?? source.scheduled_date;
-            const afterTime =
-              patch.scheduled_time === undefined
-                ? source.scheduled_time
-                : patch.scheduled_time;
-            const changedSchedule =
-              patch.scheduled_date !== undefined ||
-              patch.scheduled_time !== undefined;
             return (
               <Card key={session_id} title={source.title}>
-                <Body>
-                  Original schedule: {source.sport} · {source.scheduled_date} ·{" "}
-                  {source.scheduled_time ?? "No set time"} · {source.time_zone}
-                </Body>
+                {patch.scheduled_date ? (
+                  <ProposalDateComparison
+                    original={source.scheduled_date}
+                    proposed={patch.scheduled_date}
+                    sport={source.sport}
+                  />
+                ) : (
+                  <Body>
+                    Original schedule: {source.sport} · {source.scheduled_date}
+                  </Body>
+                )}
                 {patch.status === "skipped" && (
                   <Body>Change: planned → skipped (recovery).</Body>
-                )}
-                {changedSchedule && (
-                  <Body>
-                    Proposed: {afterDate} · {afterTime ?? "No set time"} ·{" "}
-                    {source.time_zone}
-                  </Body>
                 )}
               </Card>
             );
@@ -149,15 +151,23 @@ export function PlanProposalReview({ children }: { children?: ReactNode }) {
         )}
         {proposal.status === "pending" && !decision && (
           <>
-            <Action
-              title="Review approval"
-              onPress={() =>
-                setDecision({ proposalId: proposal.id, kind: "approve" })
-              }
-              disabled={loading || busy}
-            />
+            {requiresNewDraft ? (
+              <Body>
+                This proposal predates day-only scheduling. Reject it and
+                prepare a new draft to review the updated dates.
+              </Body>
+            ) : (
+              <Action
+                title="Review approval"
+                onPress={() =>
+                  setDecision({ proposalId: proposal.id, kind: "approve" })
+                }
+                disabled={loading || busy}
+              />
+            )}
             <Action
               title="Reject proposal"
+              variant="quiet"
               onPress={() =>
                 setDecision({ proposalId: proposal.id, kind: "reject" })
               }
@@ -193,6 +203,7 @@ export function PlanProposalReview({ children }: { children?: ReactNode }) {
               />
               <Action
                 title="Cancel decision"
+                variant="quiet"
                 onPress={() => {
                   setDecision(null);
                   setReason("");
@@ -209,6 +220,17 @@ export function PlanProposalReview({ children }: { children?: ReactNode }) {
 
   return (
     <>
+      {pending.length > 0 && (
+        <Card
+          title={
+            pending.length === 1
+              ? "One proposal needs your review"
+              : `${pending.length} proposals need your review`
+          }
+        >
+          <Body>Your calendar changes only after you approve a proposal.</Body>
+        </Card>
+      )}
       {pending.map(proposalCard)}
       {loading && <Body>Loading proposals…</Body>}
       <Notice>{error || decisionMessage}</Notice>

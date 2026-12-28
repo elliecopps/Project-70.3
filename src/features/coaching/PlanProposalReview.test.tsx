@@ -40,7 +40,7 @@ const proposal: PlanProposal = {
         status: "planned",
         time_zone: "America/Chicago",
         scheduled_date: "2027-03-11",
-        scheduled_time: "09:00:00",
+        scheduled_time: null,
       },
       patch: { status: "skipped" },
     },
@@ -169,9 +169,9 @@ it("puts pending changes before the conversation and folds away older decisions"
     </PlanProposalReview>,
   );
   expect(await screen.findByText("Review week of 2027-03-08")).toBeTruthy();
-  expect(
-    screen.getByText("Proposed: 2027-03-11 · No set time · America/Chicago"),
-  ).toBeTruthy();
+  expect(screen.getByText(/predates day-only scheduling/)).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Review approval" })).toBeNull();
+  expect(screen.getByRole("button", { name: "Reject proposal" })).toBeEnabled();
   expect(screen.queryByText("Week of 2027-03-01 · approved")).toBeNull();
   const headings = screen.getAllByText(/Review week of|Current conversation/);
   expect(headings[0]).toHaveTextContent("Review week of 2027-03-08");
@@ -180,10 +180,6 @@ it("puts pending changes before the conversation and folds away older decisions"
     screen.getByRole("button", { name: "Show proposal history" }),
   );
   expect(screen.getByText("Week of 2027-03-01 · approved")).toBeTruthy();
-  expect(
-    screen.getAllByText(/Original schedule: bike · 2027-03-11/),
-  ).toHaveLength(2);
-  expect(
-    screen.getByText("Proposed: 2027-03-12 · 09:00:00 · America/Chicago"),
-  ).toBeTruthy();
+  expect(screen.getByText(/Original schedule: bike · 2027-03-11/)).toBeTruthy();
+  expect(screen.getByText("Fri, Mar 12")).toBeTruthy();
 });
