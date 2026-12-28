@@ -20,11 +20,15 @@ export default function TabLayout() {
         tabBarActiveTintColor: palette.forest,
         tabBarInactiveTintColor: palette.muted,
         tabBarStyle: {
-          height: 60 + insets.bottom,
-          paddingBottom: Math.max(insets.bottom, 8),
-          paddingTop: 4,
+          height: 59 + insets.bottom,
+          paddingBottom: Math.max(insets.bottom, 6),
+          paddingTop: 3,
+          backgroundColor: palette.background,
+          borderTopColor: palette.border,
         },
         tabBarItemStyle: { minHeight: 48 },
+        tabBarLabelStyle: { fontSize: 11, fontWeight: "600" },
+        sceneStyle: { backgroundColor: palette.background },
         tabBarIcon: ({ color }) => (
           <Text style={{ color, fontSize: 22 }} accessibilityElementsHidden>
             {icons[route.name]}

@@ -23,12 +23,14 @@ export function Action({
   disabled = false,
   selected,
   accessibilityLabel,
+  variant = "primary",
 }: {
   title: string;
   onPress: () => void;
   disabled?: boolean;
   selected?: boolean;
   accessibilityLabel?: string;
+  variant?: "primary" | "secondary" | "quiet";
 }) {
   return (
     <Pressable
@@ -37,14 +39,18 @@ export function Action({
       accessibilityState={{ disabled, selected }}
       disabled={disabled}
       onPress={onPress}
-      style={[
+      style={({ pressed }) => [
         styles.button,
-        selected === false && styles.unselected,
-        disabled && { opacity: 0.5 },
+        (selected === false || variant === "secondary") && styles.secondary,
+        variant === "quiet" && styles.quiet,
+        (disabled || pressed) && { opacity: disabled ? 0.55 : 0.8 },
       ]}
     >
       <Text
-        style={[styles.buttonText, selected === false && styles.unselectedText]}
+        style={[
+          styles.buttonText,
+          (selected === false || variant !== "primary") && styles.secondaryText,
+        ]}
       >
         {title}
       </Text>
@@ -79,10 +85,11 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   buttonText: { color: "white", fontWeight: "700", fontSize: 15 },
-  unselected: {
+  secondary: {
     backgroundColor: palette.surface,
     borderWidth: 1,
-    borderColor: palette.forest,
+    borderColor: palette.border,
   },
-  unselectedText: { color: palette.forest },
+  quiet: { backgroundColor: "transparent", borderWidth: 0 },
+  secondaryText: { color: palette.forest },
 });

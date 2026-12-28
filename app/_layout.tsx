@@ -9,7 +9,7 @@ import {
   SignInScreen,
 } from "../src/features/account/AccountScreen";
 import { supabase, backendConfig } from "../src/lib/supabase";
-import { Screen, Body } from "../src/components/ui/Screen";
+import { Screen, Body, JournalFrame } from "../src/components/ui/Screen";
 import { Action } from "../src/components/ui/Form";
 export default function RootLayout() {
   return (
@@ -30,7 +30,12 @@ function Gate() {
         </Body>
       </Screen>
     );
-  if (!supabase) return <Stack screenOptions={{ headerShown: false }} />;
+  if (!supabase)
+    return (
+      <JournalFrame demo>
+        <Stack screenOptions={{ headerShown: false }} />
+      </JournalFrame>
+    );
   if (loading)
     return (
       <Screen title="Opening your training" demo={false}>

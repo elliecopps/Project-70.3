@@ -1,7 +1,7 @@
 import { Modal } from "react-native";
 import { useEffect, useState } from "react";
 import { backend } from "../../lib/supabase";
-import { Body, Card, Screen } from "../../components/ui/Screen";
+import { Body, Card, JournalFrame, Screen } from "../../components/ui/Screen";
 import { Action, Field, Notice } from "../../components/ui/Form";
 import {
   credentialsSchema,
@@ -44,7 +44,11 @@ export function SignInScreen() {
     }
   }
   return (
-    <Screen title="Your training, together" demo={false}>
+    <Screen
+      title="Your training, together"
+      demo={false}
+      eyebrow="PRIVATE TRAINING JOURNAL"
+    >
       <Card title="Sign in">
         <Body>
           Use your invited athlete account. Your plans and activity records are
@@ -151,9 +155,15 @@ export function ProfileScreen({ children }: { children: React.ReactNode }) {
           pool_length_m: profile.pool_length_m,
         }}
       >
-        {children}
+        <JournalFrame
+          account={{
+            name: profile.display_name,
+            open: () => setAccountOpen(true),
+          }}
+        >
+          {children}
+        </JournalFrame>
       </ProfileProvider>
-      <Action title="Account settings" onPress={() => setAccountOpen(true)} />
       <Modal
         visible={accountOpen}
         onRequestClose={() => setAccountOpen(false)}
@@ -175,6 +185,7 @@ export function ProfileScreen({ children }: { children: React.ReactNode }) {
           <Action
             title="Close account settings"
             onPress={() => setAccountOpen(false)}
+            variant="quiet"
           />
         </Screen>
       </Modal>
