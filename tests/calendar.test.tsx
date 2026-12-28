@@ -60,7 +60,11 @@ describe("training screen interactions", () => {
     expect(trainingStore.getSnapshot()[0]?.scheduledAt.date).toBe("2027-01-01");
     await unmount();
     await render(<Today />);
-    expect(screen.queryByText("Swim A · easy technique")).toBeNull();
+    expect(
+      screen.getByRole("button", {
+        name: /Swim A · easy technique.*January 1/,
+      }),
+    ).toBeTruthy();
     expect(screen.getByText("Easy indoor ride")).toBeTruthy();
   });
 });
