@@ -1,8 +1,8 @@
 # UX and visual design
 
-Clean modern, premium but warm sport aesthetic. White/off-white base with dark forest-green hero accents; blue swim, warm amber bike, green run, muted purple strength. High legibility, card spacing, subtle illustrations and compact information density. Use subtle motion and sparing motivational moments, not a game-like dashboard.
+The training journal uses warm paper, forest ink and a limited citron accent. Use blue for swimming, ochre for cycling, green for running and plum for strength. Pair discipline and state colors with words. Use athlete-relevant photography around the first workout, readable typography and compact spacing in the agenda and workout steps.
 
-Bottom tab bar with Today / Calendar / Progress / Nutrition / Coach. Each daily workout is a compact card: sport icon, name, distance/duration, scheduled time, completion status, tap for plain-language workout instructions, record feedback. Weekly schedule immediately scannable; tap-to-move works even when drag gestures aren't accessible.
+The bottom tab bar holds Today, Calendar, Progress, Nutrition and Coach. Account settings live in the header. Today leads with a workout, Calendar with a week, Progress with recorded activity, Nutrition with fueling practice and pantry, and Coach with a pending decision or conversation. A planned workout shows its sport, name, known distance or duration, local day and completion status. Open it for plain-language instructions or to record feedback. Move workouts by day from the weekly agenda using a tap and confirmation. Recorded activity details can show actual start times.
 
 Countdown card with race date and training-block progress. Show run/bike/swim volume bars by week and virtual distance challenge illustrations. Race forecast must distinguish goals, actual forecasts, and demos.
 
