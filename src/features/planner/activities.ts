@@ -19,6 +19,26 @@ export const activityInputSchema = z.object({
 export const activitySchema = activityInputSchema.extend({ id: z.uuid() });
 export type ActivityInput = z.infer<typeof activityInputSchema>;
 export type Activity = z.infer<typeof activitySchema>;
+
+/** Planned workouts available to match by sport and the activity's local date. */
+export function matchingPlannedSessions(
+  sessions: SessionRow[],
+  activities: Activity[],
+  sport: ActivityInput["sport"],
+  startedAt: string,
+) {
+  return sessions.filter(
+    (session) =>
+      session.status === "planned" &&
+      session.sport === sport &&
+      todayInZone(session.time_zone, new Date(startedAt)) ===
+        session.scheduled_date &&
+      !activities.some(
+        (activity) => activity.planned_session_id === session.id,
+      ),
+  );
+}
+
 export async function loadActivities() {
   const {
     data: { user },
@@ -67,12 +87,16 @@ async function insertActivity(input: ActivityInput, owner: string) {
 
 export async function recordImportedActivity(value: ActivityInput) {
   const input = activityInputSchema.parse(value);
+  const requestedSessionId = input.planned_session_id;
+  // Use the guarded link RPC after inserting the actual. Direct activity inserts
+  // do not validate session sport/date/status and must not establish a link.
+  const unlinkedInput = { ...input, planned_session_id: null };
   const owner = await activityOwner();
+  let activity: Activity;
+  let outcome: "saved" | "existing" | "conflict";
   try {
-    return {
-      activity: await insertActivity(input, owner),
-      outcome: "saved",
-    } as const;
+    activity = await insertActivity(unlinkedInput, owner);
+    outcome = "saved";
   } catch (insertError) {
     const { data, error } = await backend()
       .from("completed_activities")
@@ -83,18 +107,44 @@ export async function recordImportedActivity(value: ActivityInput) {
       .maybeSingle();
     if (error || data === null) throw insertError;
 
-    const activity = activitySchema.parse(data);
-    const distance = input.distance_meters;
+    activity = activitySchema.parse(data);
+    const distance = unlinkedInput.distance_meters;
     // PostgreSQL stores distance to two decimal places.
     const storedDistance =
       distance === null
         ? null
         : Math.round((distance + Number.EPSILON * distance) * 100) / 100;
     const matches =
-      activity.source === input.source &&
-      activity.elapsed_seconds === input.elapsed_seconds &&
+      activity.source === unlinkedInput.source &&
+      activity.elapsed_seconds === unlinkedInput.elapsed_seconds &&
       activity.distance_meters === storedDistance;
-    return { activity, outcome: matches ? "existing" : "conflict" } as const;
+    outcome = matches ? "existing" : "conflict";
+    if (outcome === "conflict") return { activity, outcome } as const;
+  }
+
+  if (requestedSessionId && activity.planned_session_id === null) {
+    try {
+      activity = await linkActivityToSession(activity.id, requestedSessionId);
+    } catch (cause) {
+      throw new ImportedActivityLinkError(activity, requestedSessionId, {
+        cause,
+      });
+    }
+  }
+  return { activity, outcome } as const;
+}
+
+export class ImportedActivityLinkError extends Error {
+  constructor(
+    readonly activity: Activity,
+    readonly sessionId: string,
+    options?: { cause?: unknown },
+  ) {
+    super(
+      "Activity was saved, but its Calendar match was not confirmed.",
+      options,
+    );
+    this.name = "ImportedActivityLinkError";
   }
 }
 

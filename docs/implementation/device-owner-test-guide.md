@@ -37,10 +37,10 @@ Use fabricated activity data only. Do not use an athlete's exported activity, ro
 </TrainingCenterDatabase>
 ```
 
-5. Choose the file. Check sport, start time, 1,200 seconds, 3,000 m, and display timezone. Save it and confirm it appears as an unlinked activity. Review and confirm any planned-session match separately.
+5. Choose the file. Check sport, start time, 1,200 seconds, 3,000 m, and display timezone. Confirm a matching workout or choose **Save as unplanned activity to Progress**. Check the confirmation, then try **Add feedback for imported activity**.
 6. Import the same file again. Confirm the app reports an existing activity rather than creating a duplicate. Change a summary value in the file while keeping the same sport and start; confirm the conflict is surfaced for review rather than silently overwriting the saved activity.
 7. For ownership checks, create a second test athlete and confirm it cannot see the first account's activity. Do not use shared browser sessions; sign out fully between accounts.
-8. Create a planned run with explicit time- or distance-based steps and use **Download Garmin FIT workout** in a web browser. Confirm a `.fit` download is produced. Select that download in the Progress importer and confirm it rejects a planned workout file. Physical transfer and compatibility are checked separately below.
+8. Create a planned run with explicit time- or distance-based steps and use **Download FIT file** in a web browser. Confirm a `.fit` download is produced. Select that download in the Progress importer and confirm it rejects a planned workout file. Physical transfer and compatibility are checked separately below.
 
 The activity import currently accepts one running, cycling, or swimming activity per FIT/TCX file; GPX and multisport are unsupported. FIT elapsed time includes pauses. TCX time sums recorded lap times. Planned workout export is limited to run and bike sessions with at most 50 steps, each having exactly one explicit duration or distance. Positive rest is rejected. Targets are open; pace, heart rate, and power are not inferred. See [device workflows](m4-device-workflows.md) and [FIT export details](garmin-fit-export.md).
 

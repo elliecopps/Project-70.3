@@ -211,3 +211,93 @@ it.each([
     ]);
   },
 );
+
+it("inserts imported actuals unlinked and uses the guarded match RPC", async () => {
+  const plannedId = "40000000-0000-4000-8000-000000000004";
+  const input = activityInputSchema.parse({
+    planned_session_id: plannedId,
+    sport: "run",
+    started_at: "2027-01-05T09:00:00-06:00",
+    time_zone: "UTC",
+    elapsed_seconds: 600,
+    distance_meters: null,
+    notes: null,
+    source: "fit",
+  });
+  const inserted = {
+    ...input,
+    planned_session_id: null,
+    id: "50000000-0000-4000-8000-000000000005",
+  };
+  const linked = { ...inserted, planned_session_id: plannedId };
+  const query = {
+    insert: jest.fn().mockReturnThis(),
+    select: jest.fn().mockReturnThis(),
+    single: jest.fn().mockResolvedValue({ data: inserted, error: null }),
+  };
+  const rpc = jest.fn().mockResolvedValue({ data: linked, error: null });
+  jest.mocked(backend).mockReturnValue({
+    auth: {
+      getUser: jest.fn().mockResolvedValue({
+        data: { user: { id: "athlete" } },
+        error: null,
+      }),
+    },
+    from: jest.fn().mockReturnValue(query),
+    rpc,
+  } as unknown as ReturnType<typeof backend>);
+
+  await expect(recordImportedActivity(input)).resolves.toEqual({
+    activity: linked,
+    outcome: "saved",
+  });
+  expect(query.insert).toHaveBeenCalledWith({
+    ...input,
+    planned_session_id: null,
+    user_id: "athlete",
+  });
+  expect(rpc).toHaveBeenCalledWith("link_activity_to_session", {
+    p_activity_id: inserted.id,
+    p_session_id: plannedId,
+  });
+});
+
+it("exposes the saved activity when guarded Calendar linking needs a safe retry", async () => {
+  const plannedId = "40000000-0000-4000-8000-000000000004";
+  const input = activityInputSchema.parse({
+    planned_session_id: plannedId,
+    sport: "run",
+    started_at: "2027-01-05T09:00:00-06:00",
+    time_zone: "UTC",
+    elapsed_seconds: 600,
+    distance_meters: null,
+    notes: null,
+    source: "fit",
+  });
+  const inserted = {
+    ...input,
+    planned_session_id: null,
+    id: "50000000-0000-4000-8000-000000000005",
+  };
+  const query = {
+    insert: jest.fn().mockReturnThis(),
+    select: jest.fn().mockReturnThis(),
+    single: jest.fn().mockResolvedValue({ data: inserted, error: null }),
+  };
+  jest.mocked(backend).mockReturnValue({
+    auth: {
+      getUser: jest.fn().mockResolvedValue({
+        data: { user: { id: "athlete" } },
+        error: null,
+      }),
+    },
+    from: jest.fn().mockReturnValue(query),
+    rpc: jest.fn().mockResolvedValue({ data: null, error: { code: "40001" } }),
+  } as unknown as ReturnType<typeof backend>);
+
+  await expect(recordImportedActivity(input)).rejects.toMatchObject({
+    activity: inserted,
+    sessionId: plannedId,
+    name: "ImportedActivityLinkError",
+  });
+});
