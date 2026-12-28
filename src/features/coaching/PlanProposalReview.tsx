@@ -193,6 +193,7 @@ export function PlanProposalReview({ children }: { children?: ReactNode }) {
               <View style={{ flex: 1 }} accessibilityViewIsModal>
                 <Screen
                   demo={false}
+                  standalone
                   eyebrow={`WEEK OF ${proposal.week_start}`}
                   title={
                     decision.kind === "approve"

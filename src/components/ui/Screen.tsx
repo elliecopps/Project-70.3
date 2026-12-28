@@ -64,10 +64,12 @@ export function Screen({
   eyebrow,
   children,
   demo = true,
+  standalone = false,
 }: {
   title?: string;
   eyebrow?: string;
   demo?: boolean;
+  standalone?: boolean;
   children: ReactNode;
 }) {
   const insets = useContext(SafeAreaInsetsContext) ?? {
@@ -76,14 +78,17 @@ export function Screen({
     bottom: 0,
     left: 0,
   };
-  const hasFrame = useContext(JournalFrameContext);
+  const inFrame = useContext(JournalFrameContext) && !standalone;
   return (
     <ScrollView
       keyboardShouldPersistTaps="handled"
       style={styles.page}
       contentContainerStyle={[
         styles.body,
-        { paddingTop: hasFrame ? 14 : Math.max(insets.top, 12) },
+        {
+          paddingTop: inFrame ? 14 : Math.max(insets.top, 14),
+          paddingBottom: Math.max(insets.bottom, 36),
+        },
       ]}
     >
       {demo && <Text style={styles.demo}>FABRICATED DEMO · LOCAL ONLY</Text>}
