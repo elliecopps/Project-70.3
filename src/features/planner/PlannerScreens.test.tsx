@@ -61,7 +61,7 @@ it("shares a confirmed server reschedule with Today and preserves state on failu
   });
   await fireEvent.press(screen.getByRole("button", { name: "Confirm move" }));
   expect(await screen.findByText("Workout moved and saved.")).toBeTruthy();
-  expect(mockMove).toHaveBeenLastCalledWith(workout, shiftDate(date, 1), null);
+  expect(mockMove).toHaveBeenLastCalledWith(workout, shiftDate(date, 1));
 });
 
 it("opens the dedicated workout detail for the personal Today workout", async () => {
