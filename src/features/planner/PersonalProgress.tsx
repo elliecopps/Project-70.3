@@ -14,16 +14,6 @@ export function PersonalProgress() {
   const [logging, setLogging] = useState(false);
   return (
     <Screen title="Progress" eyebrow="RECORDED TRAINING" demo={false}>
-      <Text
-        style={{
-          color: palette.muted,
-          fontSize: 15,
-          lineHeight: 22,
-          marginBottom: 6,
-        }}
-      >
-        Your actual activity, alongside the week you planned.
-      </Text>
       {loading ? (
         <Card>
           <ActivityIndicator color={palette.forest} />
@@ -39,32 +29,23 @@ export function PersonalProgress() {
         </Card>
       ) : (
         <>
-          <View
-            style={{
-              gap: 8,
-              borderTopWidth: 1,
-              borderTopColor: palette.border,
-              paddingTop: 14,
-            }}
-          >
-            <Text
-              accessibilityRole="header"
-              style={{ color: palette.ink, fontSize: 20, fontWeight: "700" }}
-            >
-              Activity journal
-            </Text>
-            <Text
-              style={{ color: palette.muted, fontSize: 13, lineHeight: 19 }}
-            >
-              Actuals keep their recorded start, source and any Calendar link.
-            </Text>
-            <Action title="Record activity" onPress={() => setLogging(true)} />
-            {logging ? (
-              <ActivityForm session={null} onClose={() => setLogging(false)} />
-            ) : null}
-            <ActivityFileImport />
-          </View>
-          <WeeklyComparison />
+          <WeeklyComparison
+            actions={
+              <View style={{ gap: 8 }}>
+                <Action
+                  title="Record activity"
+                  onPress={() => setLogging(true)}
+                />
+                {logging && (
+                  <ActivityForm
+                    session={null}
+                    onClose={() => setLogging(false)}
+                  />
+                )}
+                <ActivityFileImport />
+              </View>
+            }
+          />
           {activities.length === 0 ? (
             <Card title="Activity history">
               <Body>

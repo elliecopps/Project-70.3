@@ -672,14 +672,14 @@ export function PersonalCalendar() {
                 </Text>
                 <View style={calendarStyles.pickerNavigation}>
                   <Action
-                    title="Previous destination week"
+                    title="‹"
                     accessibilityLabel="Previous destination week"
                     variant="quiet"
                     onPress={() => setMoveWeek(shiftDate(moveWeek, -7))}
                     disabled={busy}
                   />
                   <Action
-                    title="Next destination week"
+                    title="›"
                     accessibilityLabel="Next destination week"
                     variant="quiet"
                     onPress={() => setMoveWeek(shiftDate(moveWeek, 7))}
