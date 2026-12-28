@@ -7,7 +7,7 @@ Expo + React Native + TypeScript; Expo Router tabs. Start with lightweight local
 - profiles (id, user_id, preferences, timezone, units, pool_length)
 - goals (id, user_id, sport, race_date, target_times, statuses)
 - training_plans (id, user_id, name, start/end, source_upload_id, version, status)
-- planned_sessions (id, user_id, plan_id, sport, date/time, structured steps, duration/distance, state, sort_order)
+- planned_sessions (id, user_id, plan_id, sport, local date and timezone, structured steps, duration/distance, state, sort_order)
 - completed_activities (id, user_id, provider, provider_activity_id, sport, timestamps, summary_metrics, raw_file_pointer)
 - activity_laps/splits (activity_id, order, metrics)
 - workout_feedback (activity_id, user_id, subjective_rpe, pain/recovery, notes)

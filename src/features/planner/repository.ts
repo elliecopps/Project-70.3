@@ -52,7 +52,9 @@ function row(input: WorkoutInput) {
     title: input.title,
     sport: input.sport,
     scheduled_date: input.date,
-    scheduled_time: input.time,
+    // Preserve the legacy timestamp in the import RPC payload so its existing
+    // fingerprint remains retry compatible; the database always stores null.
+    scheduled_time: input.time ?? null,
     time_zone: input.timeZone,
     workout_steps: input.steps,
   };
@@ -61,7 +63,7 @@ export async function addWorkout(value: WorkoutInput) {
   const input = workoutInputSchema.parse(value);
   const { data, error } = await backend()
     .from("planned_sessions")
-    .insert({ ...row(input), user_id: await ownerId() })
+    .insert({ ...row(input), scheduled_time: null, user_id: await ownerId() })
     .select()
     .single();
   if (error) throw error;
@@ -86,20 +88,8 @@ export async function saveGoal(value: Omit<Goal, "id">, id?: string) {
   if (error) throw error;
   return goalSchema.parse(data);
 }
-export async function moveWorkout(
-  session: SessionRow,
-  date: string,
-  time: string | null,
-) {
-  const input = z
-    .object({
-      date: workoutInputSchema.shape.date,
-      time: z
-        .string()
-        .regex(/^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d([.][0-9]{1,6})?)?$/)
-        .nullable(),
-    })
-    .parse({ date, time });
+export async function moveWorkout(session: SessionRow, date: string) {
+  const inputDate = workoutInputSchema.shape.date.parse(date);
   const { data, error } = await backend().rpc(
     "reschedule_planned_session_checked",
     {
@@ -107,8 +97,8 @@ export async function moveWorkout(
       p_expected_date: session.scheduled_date,
       p_expected_time: session.scheduled_time,
       p_expected_time_zone: session.time_zone,
-      p_scheduled_date: input.date,
-      p_scheduled_time: input.time,
+      p_scheduled_date: inputDate,
+      p_scheduled_time: null,
       p_time_zone: session.time_zone,
     },
   );

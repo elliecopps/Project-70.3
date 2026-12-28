@@ -109,7 +109,6 @@ export async function draftManualWeekProposal(
   moves: {
     sessionId: string;
     scheduledDate: string;
-    scheduledTime: string | null;
   }[],
   requestId: string,
 ) {
@@ -137,25 +136,18 @@ export async function draftManualWeekProposal(
       throw new Error("Each workout can be moved once.");
     seen.add(move.sessionId);
     const date = localDateSchema.parse(move.scheduledDate);
-    const time =
-      move.scheduledTime === null
-        ? null
-        : databaseTimeSchema.parse(move.scheduledTime);
     if (
       date <= todayInZone(candidate.time_zone) ||
       date < weekStart ||
       date >= shiftDate(weekStart, 7) ||
-      (date === candidate.scheduled_date && time === candidate.scheduled_time)
+      date === candidate.scheduled_date
     ) {
-      throw new Error(
-        "Choose a different future date or time in this workout's week.",
-      );
+      throw new Error("Choose a different future date in this workout's week.");
     }
     return {
       session_id: candidate.id,
       expected_updated_at: candidate.updated_at,
       scheduled_date: date,
-      scheduled_time: time,
     };
   });
   const { error } = await backend().rpc("draft_manual_week_proposal", {

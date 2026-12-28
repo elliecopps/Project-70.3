@@ -21,7 +21,7 @@ const existing: SessionRow = {
   title: "Existing ride",
   sport: "bike",
   scheduled_date: ride.date,
-  scheduled_time: "10:00:00",
+  scheduled_time: null,
   time_zone: ride.timeZone,
   status: "planned",
   workout_steps: ride.steps,

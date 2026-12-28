@@ -15,7 +15,6 @@ import { usePlanner } from "./PlannerProvider";
 import { moveWorkout } from "./repository";
 import {
   localDateSchema,
-  localTimeSchema,
   mondayOf,
   SessionRow,
   shiftDate,
@@ -42,7 +41,7 @@ function cardSession(session: SessionRow): PlannedSession {
     summary: session.status === "skipped" ? "Skipped" : "Planned workout",
     scheduledAt: {
       date: session.scheduled_date as LocalDate,
-      time: (session.scheduled_time?.slice(0, 5) ?? "00:00") as LocalTime,
+      time: "00:00" as LocalTime,
       timeZone: session.time_zone,
     },
     steps: session.workout_steps,
@@ -76,18 +75,13 @@ export function PersonalToday() {
         !actualsAsOf.some((a) => a.planned_session_id === s.id) &&
         s.scheduled_date >= today,
     )
-    .sort((a, b) =>
-      `${a.scheduled_date}${a.scheduled_time}`.localeCompare(
-        `${b.scheduled_date}${b.scheduled_time}`,
-      ),
-    );
+    .sort((a, b) => a.scheduled_date.localeCompare(b.scheduled_date));
   const todays = upcoming.filter((session) => session.scheduled_date === today);
   const next = todays[0];
   const hasSessionToday = sessions.some(
     (session) => session.scheduled_date === today,
   );
   const item = (session: SessionRow): TodayItem => {
-    const time = session.scheduled_time?.slice(0, 5);
     const sessionToday = todayInZone(session.time_zone, now);
     const currentTime = now.toLocaleTimeString("en-GB", {
       hour: "2-digit",
@@ -104,12 +98,14 @@ export function PersonalToday() {
     );
     return {
       ...cardSession(session),
-      timeLabel: time ?? "Time open",
+      timeLabel: "Date only",
       dateLabel: formatLocalDate(session.scheduled_date),
       timeZoneLabel:
         session.time_zone === zone() ? undefined : session.time_zone,
       stateLabel:
-        session.scheduled_date === sessionToday && time && time < currentTime
+        session.scheduled_date === sessionToday &&
+        session.scheduled_time &&
+        session.scheduled_time.slice(0, 5) < currentTime
           ? `SCHEDULED TODAY · ${session.sport.toUpperCase()}`
           : undefined,
       summary:
@@ -207,7 +203,6 @@ export function PersonalCalendar() {
   const [selected, setSelected] = useState<SessionRow | null>(null);
   const [editingMove, setEditingMove] = useState(false);
   const [date, setDate] = useState("");
-  const [time, setTime] = useState("");
   const [moveWeek, setMoveWeek] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -216,13 +211,7 @@ export function PersonalCalendar() {
     setBusy(true);
     setMessage("");
     try {
-      const enteredTime = time.trim();
-      const proposedTime = enteredTime
-        ? enteredTime === selected.scheduled_time?.slice(0, 5)
-          ? selected.scheduled_time
-          : enteredTime
-        : null;
-      const moved = await moveWorkout(selected, date, proposedTime);
+      const moved = await moveWorkout(selected, date);
       setSession(moved);
       setWeek(mondayOf(date));
       setSelected(moved);
@@ -241,9 +230,7 @@ export function PersonalCalendar() {
   const canMove = Boolean(
     selected &&
     localDateSchema.safeParse(date).success &&
-    (!time.trim() || localTimeSchema.safeParse(time.trim()).success) &&
-    (date !== selected.scheduled_date ||
-      (time.trim() || null) !== (selected.scheduled_time?.slice(0, 5) ?? null)),
+    date !== selected.scheduled_date,
   );
   const conflicts = selected
     ? sessions.filter((s) => s.id !== selected.id && s.scheduled_date === date)
@@ -284,9 +271,7 @@ export function PersonalCalendar() {
                   onDetail={() =>
                     router.push({ pathname: "/workout", params: { id: s.id } })
                   }
-                  scheduledTimeLabel={
-                    s.scheduled_time?.slice(0, 5) ?? "Time open"
-                  }
+                  scheduledTimeLabel="Date only"
                   action={{
                     label: "Reschedule workout",
                     disabled: busy,
@@ -294,7 +279,6 @@ export function PersonalCalendar() {
                       setSelected(s);
                       setEditingMove(true);
                       setDate(s.scheduled_date);
-                      setTime(s.scheduled_time?.slice(0, 5) ?? "");
                       setMoveWeek(mondayOf(s.scheduled_date));
                       setMessage("");
                     },
@@ -319,13 +303,9 @@ export function PersonalCalendar() {
               <Card>
                 <Body>
                   Originally scheduled {selected.scheduled_date} ·{" "}
-                  {selected.scheduled_time?.slice(0, 5) ?? "Time open"} ·{" "}
                   {selected.time_zone}
                 </Body>
-                <Body>
-                  Choose a destination date. Leave time blank to keep it
-                  untimed.
-                </Body>
+                <Body>Choose a destination date for this workout.</Body>
                 <View style={{ flexDirection: "row", gap: 12 }}>
                   <Action
                     title="Prev week"
@@ -361,30 +341,16 @@ export function PersonalCalendar() {
                   onChangeText={setDate}
                   editable={!busy}
                 />
-                <Field
-                  label="New workout time (HH:MM, blank for no set time)"
-                  value={time}
-                  onChangeText={setTime}
-                  editable={!busy}
-                  placeholder="Time open"
-                />
                 <Body>
-                  Proposed: {date || "Choose a date"} ·{" "}
-                  {time.trim() || "Time open"} · {selected.time_zone}
+                  Proposed: {date || "Choose a date"} · {selected.time_zone}
                 </Body>
                 {!localDateSchema.safeParse(date).success && (
                   <Notice>
                     Enter a valid destination date in YYYY-MM-DD format.
                   </Notice>
                 )}
-                {Boolean(time.trim()) &&
-                  !localTimeSchema.safeParse(time.trim()).success && (
-                    <Notice>
-                      Enter a valid time in HH:MM format, or leave it blank.
-                    </Notice>
-                  )}
                 {conflicts.length > 0 && (
-                  <Notice>{`Already scheduled on this date: ${conflicts.map((s) => `${s.title} (${s.scheduled_time?.slice(0, 5) ?? "Time open"})`).join(", ")}. You can still move this workout here.`}</Notice>
+                  <Notice>{`Already scheduled on this date: ${conflicts.map((s) => s.title).join(", ")}. Multiple workouts can share a date.`}</Notice>
                 )}
                 <Body>Confirm to save this change and its move history.</Body>
                 <Action

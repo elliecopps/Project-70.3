@@ -20,7 +20,7 @@ beforeEach(() => {
   mockPush.mockClear();
 });
 
-it("shares a confirmed server reschedule with Today and preserves state on failure", async () => {
+it("shares a confirmed date-only reschedule with Today and preserves state on failure", async () => {
   const date = todayInZone(Intl.DateTimeFormat().resolvedOptions().timeZone);
   const workout = {
     id: "40000000-0000-4000-8000-000000000004",
@@ -44,8 +44,8 @@ it("shares a confirmed server reschedule with Today and preserves state on failu
     screen.getByRole("button", { name: "Reschedule workout" }),
   );
   await fireEvent.changeText(
-    screen.getByLabelText("New workout time (HH:MM, blank for no set time)"),
-    "09:00",
+    screen.getByLabelText("New workout date (YYYY-MM-DD)"),
+    shiftDate(date, 1),
   );
   await fireEvent.changeText(
     screen.getByDisplayValue(workout.title),
@@ -56,10 +56,16 @@ it("shares a confirmed server reschedule with Today and preserves state on failu
     await screen.findByText(/request could not be completed/),
   ).toBeTruthy();
   expect(screen.getByDisplayValue("Draft title")).toBeTruthy();
-  mockMove.mockResolvedValueOnce({ ...workout, scheduled_time: "09:00" });
+  mockMove.mockResolvedValueOnce({
+    ...workout,
+    scheduled_date: shiftDate(date, 1),
+    scheduled_time: null,
+  });
   await fireEvent.press(screen.getByRole("button", { name: "Confirm move" }));
   expect(await screen.findByText("Workout moved and saved.")).toBeTruthy();
-  expect(screen.getByText(/09:00 · Planned workout/)).toBeTruthy();
+  expect(
+    screen.getByRole("button", { name: /Date only, Planned workout/ }),
+  ).toBeTruthy();
 });
 
 it("opens the dedicated workout detail for the personal Today workout", async () => {
@@ -130,7 +136,7 @@ it("explains stale schedule conflicts and keeps the move sheet open for review",
   ).toBe(shiftDate(date, 1));
 });
 
-it("opens untimed moves without assigning midnight or a default time and preserves cancel", async () => {
+it("offers only a destination date and preserves cancel", async () => {
   const date = todayInZone(Intl.DateTimeFormat().resolvedOptions().timeZone);
   const workout = {
     id: "40000000-0000-4000-8000-000000000004",
@@ -151,14 +157,9 @@ it("opens untimed moves without assigning midnight or a default time and preserv
   await fireEvent.press(
     screen.getByRole("button", { name: "Reschedule workout" }),
   );
-  expect(
-    screen.getByText(/Originally scheduled .* · Time open · UTC/),
-  ).toBeTruthy();
-  const time = screen.getByLabelText(
-    "New workout time (HH:MM, blank for no set time)",
-  );
-  expect(time.props.value).toBe("");
-  expect(screen.getByText(/Proposed: .* · Time open · UTC/)).toBeTruthy();
+  expect(screen.getByText(/Originally scheduled .* · UTC/)).toBeTruthy();
+  expect(screen.queryByLabelText(/New workout time/)).toBeNull();
+  expect(screen.getByText(/Proposed: .* · UTC/)).toBeTruthy();
   expect(
     screen.getByRole("button", { name: "Confirm move" }).props
       .accessibilityState.disabled,
@@ -196,11 +197,11 @@ it("allows a date-only move to preserve an untimed session", async () => {
     newDate,
   );
   await fireEvent.press(screen.getByRole("button", { name: "Confirm move" }));
-  expect(mockMove).toHaveBeenCalledWith(workout, newDate, null);
+  expect(mockMove).toHaveBeenCalledWith(workout, newDate);
   expect(await screen.findByText("Workout moved and saved.")).toBeTruthy();
 });
 
-it("preserves stored sub-minute time precision during a date-only move", async () => {
+it("drops a legacy time when moving a legacy session by date", async () => {
   const date = todayInZone(Intl.DateTimeFormat().resolvedOptions().timeZone);
   const workout = {
     id: "40000000-0000-4000-8000-000000000004",
@@ -228,5 +229,5 @@ it("preserves stored sub-minute time precision during a date-only move", async (
     newDate,
   );
   await fireEvent.press(screen.getByRole("button", { name: "Confirm move" }));
-  expect(mockMove).toHaveBeenCalledWith(workout, newDate, "08:00:15.123456");
+  expect(mockMove).toHaveBeenCalledWith(workout, newDate);
 });
