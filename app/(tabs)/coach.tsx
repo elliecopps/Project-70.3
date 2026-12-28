@@ -1,3 +1,4 @@
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { CoachScreen } from "../../src/features/coaching/CoachScreen";
 import { backendConfig, supabase } from "../../src/lib/supabase";
 import { Body, Card, Screen } from "../../src/components/ui/Screen";
@@ -39,4 +40,3 @@ export default function Coach() {
     />
   );
 }
-import { useLocalSearchParams, useRouter } from "expo-router";
