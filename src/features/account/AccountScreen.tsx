@@ -1,4 +1,5 @@
 import { Modal } from "react-native";
+import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { backend } from "../../lib/supabase";
 import { Body, Card, JournalFrame, Screen } from "../../components/ui/Screen";
@@ -82,6 +83,7 @@ export function SignInScreen() {
 }
 export function ProfileScreen({ children }: { children: React.ReactNode }) {
   const { session } = useAccount();
+  const router = useRouter();
   const [profile, setProfile] = useState<Profile | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState("");
@@ -185,6 +187,36 @@ export function ProfileScreen({ children }: { children: React.ReactNode }) {
             onPress={() => {
               closeAccount();
               setEditing(true);
+            }}
+          />
+          <Action
+            title="Race goal"
+            variant="secondary"
+            onPress={() => {
+              closeAccount();
+              router.push("/race-goal");
+            }}
+          />
+          <Action
+            title="Training access"
+            variant="secondary"
+            onPress={() => {
+              closeAccount();
+              router.push({
+                pathname: "/(tabs)/coach",
+                params: { section: "access" },
+              });
+            }}
+          />
+          <Action
+            title="Privacy & coaching"
+            variant="secondary"
+            onPress={() => {
+              closeAccount();
+              router.push({
+                pathname: "/(tabs)/coach",
+                params: { section: "settings" },
+              });
             }}
           />
           <Action

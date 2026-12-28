@@ -56,9 +56,13 @@ const sourceLabels: Record<string, string> = {
 export function CoachScreen({
   weeklyReviewEnabled = false,
   availabilityEnabled = false,
+  panel,
+  closePanel,
 }: {
   weeklyReviewEnabled?: boolean;
   availabilityEnabled?: boolean;
+  panel?: "access" | "settings";
+  closePanel?: () => void;
 }) {
   const [consented, setConsented] = useState<boolean | undefined>(undefined);
   const [loading, setLoading] = useState(true);
@@ -289,7 +293,7 @@ export function CoachScreen({
       ) : null}
       {!loading && consented === true ? (
         <>
-          {!selected && (
+          {!panel && !selected && (
             <>
               {recentConversation && (
                 <Card title="Continue coaching">
@@ -330,7 +334,7 @@ export function CoachScreen({
               )}
             </>
           )}
-          {selected ? (
+          {!panel && selected ? (
             <Card title={selected.title}>
               <Action
                 title="Back to coach topics"
@@ -399,13 +403,17 @@ export function CoachScreen({
               />
             </Card>
           ) : null}
-          <Action
-            title={showSettings ? "Hide Coach settings" : "Open Coach settings"}
-            variant="secondary"
-            onPress={() => setShowSettings(!showSettings)}
-            disabled={saving}
-          />
-          {showSettings && (
+          {!panel && (
+            <Action
+              title={
+                showSettings ? "Hide Coach settings" : "Open Coach settings"
+              }
+              variant="secondary"
+              onPress={() => setShowSettings(!showSettings)}
+              disabled={saving}
+            />
+          )}
+          {(showSettings || panel === "settings") && (
             <>
               <Card title="Your coaching context">
                 <Body>
@@ -489,7 +497,8 @@ export function CoachScreen({
                   disabled={saving}
                 />
               </Card>
-              {selected &&
+              {!panel &&
+                selected &&
                 messages.some(
                   (message) =>
                     message.role === "assistant" && message.provider_model,
@@ -538,14 +547,29 @@ export function CoachScreen({
   );
 
   return (
-    <Screen title="Coach" demo={false}>
-      {weeklyReviewEnabled ? (
-        <PlanProposalReview>{coaching}</PlanProposalReview>
-      ) : (
-        coaching
+    <Screen
+      title={
+        panel === "access"
+          ? "Training access"
+          : panel === "settings"
+            ? "Privacy & coaching"
+            : "Coach"
+      }
+      demo={false}
+    >
+      {panel && closePanel && (
+        <Action title="Back to Coach" variant="quiet" onPress={closePanel} />
       )}
-      <TrainingPositionCard />
-      {availabilityEnabled && (
+      {panel === "settings"
+        ? coaching
+        : !panel &&
+          (weeklyReviewEnabled ? (
+            <PlanProposalReview>{coaching}</PlanProposalReview>
+          ) : (
+            coaching
+          ))}
+      {!panel && <TrainingPositionCard />}
+      {availabilityEnabled && panel !== "settings" && (
         <AvailabilitySettings
           tripMessage={tripMessage}
           clearTripMessage={() => setTripMessage(null)}
