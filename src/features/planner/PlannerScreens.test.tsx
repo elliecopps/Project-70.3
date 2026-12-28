@@ -234,7 +234,7 @@ it("allows a date-only move to preserve an untimed session", async () => {
     newDate,
   );
   await fireEvent.press(screen.getByRole("button", { name: "Confirm move" }));
-  expect(mockMove).toHaveBeenCalledWith(workout, newDate, null);
+  expect(mockMove).toHaveBeenCalledWith(workout, newDate);
   expect(await screen.findByText("Workout moved and saved.")).toBeTruthy();
 });
 
@@ -270,5 +270,5 @@ it("converts legacy timed sessions to the day-only schedule when moved", async (
     newDate,
   );
   await fireEvent.press(screen.getByRole("button", { name: "Confirm move" }));
-  expect(mockMove).toHaveBeenCalledWith(workout, newDate, null);
+  expect(mockMove).toHaveBeenCalledWith(workout, newDate);
 });

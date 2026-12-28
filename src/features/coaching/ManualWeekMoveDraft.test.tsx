@@ -59,15 +59,12 @@ it("previews an athlete-selected move as a pending proposal without changing the
     screen.getByLabelText("New local date (YYYY-MM-DD)"),
     "2027-03-12",
   );
-  await fireEvent.changeText(
-    screen.getByLabelText("New local time (HH:MM, optional)"),
-    "10:30",
-  );
+  expect(screen.queryByLabelText(/New local time/)).toBeNull();
   await fireEvent.press(
     screen.getByRole("button", { name: "Add move to proposal" }),
   );
-  expect(screen.getByText(/Before: 2027-03-11 · 09:00:00.123456/)).toBeTruthy();
-  expect(screen.getByText(/After: 2027-03-12 · 10:30/)).toBeTruthy();
+  expect(screen.getByText(/Before: 2027-03-11/)).toBeTruthy();
+  expect(screen.getByText(/After: 2027-03-12/)).toBeTruthy();
   await fireEvent.press(
     screen.getByRole("button", { name: "Save proposal for review" }),
   );
@@ -78,47 +75,11 @@ it("previews an athlete-selected move as a pending proposal without changing the
       {
         sessionId: "workout",
         scheduledDate: "2027-03-12",
-        scheduledTime: "10:30",
       },
     ],
     expect.any(String),
   );
   expect(onDraft).toHaveBeenCalledTimes(1);
-});
-
-it("preserves the exact existing seconds when moving only the date", async () => {
-  mockDraft.mockResolvedValue(undefined);
-  await render(
-    <ManualWeekMoveDraft
-      hasPendingProposal={false}
-      onDraft={jest.fn()}
-      onReconcile={jest.fn().mockResolvedValue(false)}
-    />,
-  );
-  await fireEvent.press(
-    await screen.findByRole("button", { name: /Easy ride/ }),
-  );
-  await fireEvent.changeText(
-    screen.getByLabelText("New local date (YYYY-MM-DD)"),
-    "2027-03-12",
-  );
-  await fireEvent.press(
-    screen.getByRole("button", { name: "Add move to proposal" }),
-  );
-  await fireEvent.press(
-    screen.getByRole("button", { name: "Save proposal for review" }),
-  );
-  expect(mockDraft).toHaveBeenCalledWith(
-    [candidate],
-    [
-      {
-        sessionId: "workout",
-        scheduledDate: "2027-03-12",
-        scheduledTime: "09:00:00.123456",
-      },
-    ],
-    expect.any(String),
-  );
 });
 
 it("stages distinct moves, previews them, and saves one batch", async () => {
@@ -170,12 +131,10 @@ it("stages distinct moves, previews them, and saves one batch", async () => {
       {
         sessionId: "workout",
         scheduledDate: "2027-03-12",
-        scheduledTime: "09:00:00.123456",
       },
       {
         sessionId: "workout-2",
         scheduledDate: "2027-03-14",
-        scheduledTime: null,
       },
     ],
     expect.any(String),
@@ -253,7 +212,6 @@ it("submits the original ReviewCandidate snapshot captured when staged", async (
       {
         sessionId: "workout",
         scheduledDate: "2027-03-12",
-        scheduledTime: "09:00:00.123456",
       },
     ],
     expect.any(String),
@@ -284,7 +242,7 @@ it("rejects a date outside the selected workout week before saving", async () =>
   expect(mockDraft).not.toHaveBeenCalled();
 });
 
-it("requires a real date or time change", async () => {
+it("requires a different day even when the existing workout has a legacy clock time", async () => {
   await render(
     <ManualWeekMoveDraft
       hasPendingProposal={false}
@@ -298,9 +256,7 @@ it("requires a real date or time change", async () => {
   await fireEvent.press(
     screen.getByRole("button", { name: "Add move to proposal" }),
   );
-  expect(
-    await screen.findByText(/different date or time before adding/),
-  ).toBeTruthy();
+  expect(await screen.findByText(/different day before adding/)).toBeTruthy();
   expect(mockDraft).not.toHaveBeenCalled();
 });
 

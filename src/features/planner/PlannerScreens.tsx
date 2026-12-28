@@ -240,7 +240,7 @@ export function PersonalCalendar() {
     setBusy(true);
     setMessage("");
     try {
-      const moved = await moveWorkout(selected, date, null);
+      const moved = await moveWorkout(selected, date);
       setSession(moved);
       setWeek(mondayOf(date));
       setActiveDay(date);
@@ -402,6 +402,7 @@ export function PersonalCalendar() {
                 onPress={() => setAddingWorkout(false)}
               />
               <WorkoutForm
+                initialDate={activeDay}
                 onSaved={(saved) => {
                   setSession(saved);
                   setWeek(mondayOf(saved.scheduled_date));
