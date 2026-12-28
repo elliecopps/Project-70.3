@@ -7,9 +7,9 @@ The [owner test guide](device-owner-test-guide.md) has a sample activity file, h
 ## Test the manual workflow
 
 1. Apply the activity-source migrations `20261229000100` and `20261229000200` to the test Supabase project. Sign in using the app's existing Supabase configuration. No Garmin, Strava, or OpenAI key is needed for these file workflows.
-2. In **Progress → Import an activity file**, choose an original recorded `.fit` or `.tcx` file up to 10 MB. Review the sport, recorded start, time, and any distance before pressing **Save reviewed activity**. One running, cycling, or swimming activity per file is supported. FIT time includes pauses. TCX time is the sum of recorded lap times. GPX and multisport files are out of scope.
-3. Confirm the source label and unlinked activity in Progress. If a planned session is suggested, review it and confirm the match separately. The import stores summary fields only. The source file, GPS trackpoints, and device details are discarded. The coach excludes imported activities from its current context.
-4. In **Calendar**, open a saved run or ride with structured time- or distance-based steps and use **Download Garmin FIT workout** on web. The download is a planned workout. A watch acceptance test still needs to verify that a supported transfer method makes that workout appear on the Forerunner 255 with the expected steps.
+2. In **Progress → Import an activity file**, choose an original recorded `.fit` or `.tcx` file up to 10 MB. Review the sport, recorded start, time, and any distance before confirming a Calendar match or saving the activity as unplanned. One running, cycling, or swimming activity per file is supported. FIT time includes pauses. TCX time is the sum of recorded lap times. GPX and multisport files are out of scope.
+3. Check the confirmed destination and source label in Progress. An unplanned activity can still be matched from its activity card. Use **Add feedback for imported activity** to record an optional check-in. The import stores summary fields only. The source file, GPS trackpoints, and device details are discarded. The coach excludes imported activities from its current context.
+4. In **Calendar**, open a saved run or ride with structured time- or distance-based steps and use **Download FIT file** on web. The download is a planned workout. A watch acceptance test still needs to verify that a supported transfer method makes that workout appear on the Forerunner 255 with the expected steps.
 
 ## Garmin Forerunner 255
 

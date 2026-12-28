@@ -51,13 +51,13 @@ export function WorkoutExport({
   return (
     <>
       <Action
-        title="Download Garmin FIT workout"
+        title="Download FIT file"
         onPress={download}
         disabled={disabled}
       />
       <Notice>
         {message ||
-          "Downloads a local workout file. This does not sync to a phone or verify device compatibility."}
+          "Downloads a workout file to your browser or device. Follow the transfer instructions for your watch model to move it onto the watch; this does not sync to a phone or verify device compatibility."}
       </Notice>
     </>
   );
