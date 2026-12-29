@@ -198,6 +198,14 @@ export function ProfileScreen({ children }: { children: React.ReactNode }) {
             }}
           />
           <Action
+            title="Performance benchmarks"
+            variant="secondary"
+            onPress={() => {
+              closeAccount();
+              router.push("/training-benchmarks");
+            }}
+          />
+          <Action
             title="Race goal"
             variant="secondary"
             onPress={() => {

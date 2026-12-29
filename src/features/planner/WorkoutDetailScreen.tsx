@@ -1,7 +1,9 @@
-import { useProfileTrainingSettings } from "../account/ProfileContext";
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
+import { useAccount } from "../account/AccountProvider";
+import { useProfileTrainingSettings } from "../account/ProfileContext";
+import { WorkoutBenchmarkReference } from "../benchmarks/WorkoutBenchmarkReference";
 import { ActivityForm } from "./ActivityForm";
 import { SessionControls } from "./SessionControls";
 import { WorkoutExport } from "./WorkoutExport";
@@ -181,11 +183,12 @@ function BackAction() {
 }
 function OwnedDetail({ id }: { id: string }) {
   const router = useRouter();
+  const ownerId = useAccount().session?.user.id;
   const { sessions, activities, loading, error, reload } = usePlanner();
   const [recording, setRecording] = useState(false);
   const [editing, setEditing] = useState(false);
-  const poolLengthMeters =
-    useProfileTrainingSettings()?.pool_length_m ?? undefined;
+  const profile = useProfileTrainingSettings();
+  const poolLengthMeters = profile?.pool_length_m ?? undefined;
   const session = sessions.find((row) => row.id === id);
   if (!session && loading)
     return (
@@ -230,6 +233,19 @@ function OwnedDetail({ id }: { id: string }) {
         }
       />
       <StepList session={view} />
+      {ownerId &&
+        session.status === "planned" &&
+        session.sport !== "strength" &&
+        !actual &&
+        !editing &&
+        !recording && (
+          <WorkoutBenchmarkReference
+            key={`${ownerId}:${session.sport}`}
+            ownerId={ownerId}
+            sport={session.sport}
+            timeZone={profile?.time_zone ?? session.time_zone}
+          />
+        )}
       {editing ? (
         <SessionControls
           key={session.id}
