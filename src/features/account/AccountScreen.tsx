@@ -190,6 +190,14 @@ export function ProfileScreen({ children }: { children: React.ReactNode }) {
             }}
           />
           <Action
+            title="Training baseline"
+            variant="secondary"
+            onPress={() => {
+              closeAccount();
+              router.push("/training-baseline");
+            }}
+          />
+          <Action
             title="Race goal"
             variant="secondary"
             onPress={() => {

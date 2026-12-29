@@ -37,7 +37,7 @@ async function preview(workouts: WorkoutInput[]) {
 
 beforeEach(() => {
   mockImport.mockReset();
-  mockImport.mockResolvedValue(undefined);
+  mockImport.mockResolvedValue("10000000-0000-4000-8000-000000000099");
 });
 
 it("requires explicit append after reviewing loaded and file matches", async () => {
@@ -71,7 +71,9 @@ it("requires explicit append after reviewing loaded and file matches", async () 
     name: "Example plan",
     workouts: [ride, repeated, repeated],
   });
-  expect(onImported).toHaveBeenCalledTimes(1);
+  expect(onImported).toHaveBeenCalledWith(
+    "10000000-0000-4000-8000-000000000099",
+  );
 });
 
 it("keeps confirmation unavailable until Calendar is ready", async () => {

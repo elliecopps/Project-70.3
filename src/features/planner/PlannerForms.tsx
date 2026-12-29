@@ -152,7 +152,7 @@ export function PlanImportForm({
 }: {
   sessions: readonly SessionRow[];
   calendarReady: boolean;
-  onImported: () => Promise<void>;
+  onImported: (planId: string) => Promise<void>;
 }) {
   const [text, setText] = useState("");
   const [preview, setPreview] = useState<PlanImport | null>(null);
@@ -173,16 +173,24 @@ export function PlanImportForm({
     if (!preview || !calendarReady) return;
     setBusy(true);
     setMessage("");
+    let planId: string;
     try {
-      await importPlan(preview);
-      setPreview(null);
-      setText("");
-      setMessage("Plan saved. Refreshing your calendar…");
-      await onImported();
+      planId = await importPlan(preview);
     } catch {
       setMessage(
         "Import could not be confirmed. Refresh the calendar before retrying to avoid duplicate plans.",
       );
+      setBusy(false);
+      return;
+    }
+    setPreview(null);
+    setText("");
+    setMessage("Plan saved. Refreshing your calendar…");
+    try {
+      await onImported(planId);
+      setMessage("Plan saved.");
+    } catch {
+      setMessage("Plan saved. Refresh to see the latest calendar.");
     } finally {
       setBusy(false);
     }
