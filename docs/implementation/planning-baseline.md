@@ -14,6 +14,8 @@ The baseline is a separate athlete-owned record. Saving it does not create worko
 
 The first generation pilot covers adult runners from 5K through marathon and adult triathletes from sprint through 70.3. After baseline intake, the next focused changes add benchmark and target provenance, a reviewed initial plan, weekly adaptation, and opt-in proactive drafts. Each change uses date-only scheduling and preserves athlete approval before any proposed calendar writes. See the [evidence and release gates](adaptive-planning-evidence.md).
 
+[Performance benchmarks](training-benchmarks.md) record the athlete's measured tests and show a recent result beside relevant workout instructions. Personalized target prescriptions have a separate release gate.
+
 ## Data and privacy
 
 Recent training is athlete-reported and stored separately from measured activities, race-goal details, saved availability and Coach chats. Baseline data uses account ownership and is deleted with the athlete account. The web training export has an explicit versioned scope. It does not currently include the planning baseline.

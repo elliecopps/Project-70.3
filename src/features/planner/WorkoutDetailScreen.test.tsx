@@ -1,12 +1,17 @@
 import { fireEvent, render, screen } from "@testing-library/react-native";
 import { ProfileProvider } from "../account/ProfileContext";
+import type { TrainingBenchmark } from "../benchmarks/model";
 import WorkoutDetailRoute from "./WorkoutDetailScreen";
 import type { Activity } from "./activities";
-import type { SessionRow } from "./schema";
+import { localDateSchema, type SessionRow, todayInZone } from "./schema";
 
 let mockConnected = false;
 let mockId: string | undefined = "demo-swim";
 let mockActivities: Activity[] = [];
+const mockLatestBenchmark = jest.fn<
+  Promise<TrainingBenchmark | null>,
+  [string, string]
+>();
 const ride: SessionRow = {
   id: "40000000-0000-4000-8000-000000000005",
   title: "Personal ride",
@@ -43,9 +48,20 @@ jest.mock("expo-router", () => ({
   }),
 }));
 jest.mock("../../lib/supabase", () => ({
+  backend: () => ({}),
   get supabase() {
     return mockConnected ? {} : null;
   },
+}));
+jest.mock("../benchmarks/repository", () => ({
+  createTrainingBenchmarkRepository: () => ({ latest: mockLatestBenchmark }),
+}));
+jest.mock("../account/AccountProvider", () => ({
+  useAccount: () => ({
+    session: mockConnected
+      ? { user: { id: "31000000-0000-4000-8000-000000000001" } }
+      : null,
+  }),
 }));
 jest.mock("./PlannerProvider", () => ({
   usePlanner: () => ({
@@ -206,5 +222,36 @@ it("shows an instruction-only step rest cue even without a distance or duration"
     mockConnected = false;
     mockId = "demo-swim";
     mockSession = ride;
+  }
+});
+
+it("loads a benchmark only on request and keeps workout instructions and reference separate", async () => {
+  mockConnected = true;
+  mockId = ride.id;
+  mockLatestBenchmark.mockResolvedValue({
+    id: "2f000000-0000-4000-8000-000000000001",
+    kind: "bike",
+    ftpWatts: 205,
+    createdAt: "2027-01-01T00:00:00Z",
+    observedOn: localDateSchema.parse(todayInZone(ride.time_zone)),
+  });
+  try {
+    await render(<WorkoutDetailRoute />);
+    expect(mockLatestBenchmark).not.toHaveBeenCalled();
+    await fireEvent.press(
+      screen.getByRole("button", { name: "Show benchmark reference" }),
+    );
+    expect(await screen.findByText(/205/)).toBeTruthy();
+    expect(screen.getByText("Recorded test result for context.")).toBeTruthy();
+    expect(screen.getByText("Follow your prescribed effort.")).toBeTruthy();
+    expect(mockLatestBenchmark).toHaveBeenCalledTimes(1);
+    expect(mockLatestBenchmark).toHaveBeenCalledWith(
+      "bike",
+      todayInZone(ride.time_zone),
+    );
+  } finally {
+    mockConnected = false;
+    mockId = "demo-swim";
+    mockLatestBenchmark.mockReset();
   }
 });
