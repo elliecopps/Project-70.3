@@ -69,13 +69,14 @@ export async function addWorkout(value: WorkoutInput) {
   if (error) throw error;
   return sessionRowSchema.parse(data);
 }
-export async function importPlan(value: PlanImport) {
+export async function importPlan(value: PlanImport): Promise<string> {
   const input = planImportSchema.parse(value);
-  const { error } = await backend().rpc("import_training_plan", {
+  const { data, error } = await backend().rpc("import_training_plan", {
     p_name: input.name,
     p_sessions: input.workouts.map(row),
   });
   if (error) throw error;
+  return z.uuid().parse(data);
 }
 export async function saveGoal(value: Omit<Goal, "id">, id?: string) {
   const input = goalSchema.omit({ id: true }).parse(value);
