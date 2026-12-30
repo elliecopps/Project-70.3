@@ -58,11 +58,13 @@ export function CoachScreen({
   availabilityEnabled = false,
   panel,
   closePanel,
+  openPlanningReview,
 }: {
   weeklyReviewEnabled?: boolean;
   availabilityEnabled?: boolean;
   panel?: "access" | "settings";
   closePanel?: () => void;
+  openPlanningReview?: () => void;
 }) {
   const [consented, setConsented] = useState<boolean | undefined>(undefined);
   const [loading, setLoading] = useState(true);
@@ -569,6 +571,19 @@ export function CoachScreen({
             coaching
           ))}
       {!panel && <TrainingPositionCard />}
+      {!panel && openPlanningReview && (
+        <Card title="Review planning information">
+          <Body>
+            See your existing plan position or the information available for
+            guided planning.
+          </Body>
+          <Action
+            title="Open planning review"
+            variant="secondary"
+            onPress={openPlanningReview}
+          />
+        </Card>
+      )}
       {availabilityEnabled && panel !== "settings" && (
         <AvailabilitySettings
           tripMessage={tripMessage}

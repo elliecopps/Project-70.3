@@ -33,6 +33,7 @@ export default function Coach() {
     <CoachScreen
       weeklyReviewEnabled
       availabilityEnabled
+      openPlanningReview={() => router.push("/planning-review")}
       panel={
         section === "settings" || section === "access" ? section : undefined
       }
