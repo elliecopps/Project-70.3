@@ -7,9 +7,13 @@ import {
 import { PlanningReviewScreen } from "./PlanningReviewScreen";
 
 const mockLoadReview = jest.fn();
+const mockLoadTrainingTime = jest.fn();
 const owner = "10000000-0000-4000-8000-000000000001";
 jest.mock("../initial-plan/repository", () => ({
   loadInitialPlanReview: (...args: unknown[]) => mockLoadReview(...args),
+}));
+jest.mock("../availability/trainingTimeRepository", () => ({
+  loadTrainingTime: (...args: unknown[]) => mockLoadTrainingTime(...args),
 }));
 jest.mock("../account/AccountProvider", () => ({
   useAccount: () => ({ session: { user: { id: owner } } }),
@@ -43,7 +47,13 @@ const baseline = {
   authoringSports: ["bike" as const],
 };
 
-beforeEach(() => mockLoadReview.mockReset());
+beforeEach(() => {
+  mockLoadReview.mockReset();
+  mockLoadTrainingTime.mockReset().mockResolvedValue({
+    minutes: null,
+    revision: null,
+  });
+});
 
 it("shows guided context, per-sport permissions, and actionable gaps without inventing prescriptions", async () => {
   mockLoadReview.mockResolvedValue({
@@ -74,6 +84,7 @@ it("shows guided context, per-sport permissions, and actionable gaps without inv
     screen.getByText(/Source · Athlete-reported baseline · saved 2026-06-01/),
   ).toBeTruthy();
   expect(mockLoadReview).toHaveBeenCalledWith(owner, "America/Chicago");
+  expect(mockLoadTrainingTime).toHaveBeenCalledWith(owner);
 });
 
 it("keeps the confirmed existing plan weeks and date-only workouts visible", async () => {
@@ -120,6 +131,7 @@ it("keeps the confirmed existing plan weeks and date-only workouts visible", asy
   expect(screen.getByText("Jun 3 · Swim · Swim")).toBeTruthy();
   expect(screen.getByText(/does not restart it at week one/)).toBeTruthy();
   expect(screen.getByText(/No known omissions were reported/)).toBeTruthy();
+  expect(mockLoadTrainingTime).not.toHaveBeenCalled();
 });
 
 it("offers retry after a load failure", async () => {

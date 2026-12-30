@@ -4,6 +4,7 @@ import { Action, Notice } from "../../components/ui/Form";
 import { Body, Card, Screen } from "../../components/ui/Screen";
 import { useAccount } from "../account/AccountProvider";
 import { useProfileTrainingSettings } from "../account/ProfileContext";
+import { TrainingTimeQuestion } from "../availability/TrainingTimeQuestion";
 import { eventOptions, sportNames } from "../baseline/labels";
 import { loadInitialPlanReview } from "../initial-plan/repository";
 import type {
@@ -131,9 +132,10 @@ function PlanningReviewContent({
           <Action title="Open training baseline" onPress={onOpenBaseline} />
         </Card>
       ) : null}
-      {!loading && review?.kind === "guided" ? (
+      {!loading && ownerId && review?.kind === "guided" ? (
         <GuidedReview
           review={review}
+          ownerId={ownerId}
           onOpenBaseline={onOpenBaseline}
           onOpenRaceGoal={onOpenRaceGoal}
           onOpenAccess={onOpenAccess}
@@ -160,17 +162,20 @@ function PlanningReviewContent({
 
 function GuidedReview({
   review,
+  ownerId,
   onOpenBaseline,
   onOpenRaceGoal,
   onOpenAccess,
 }: {
   review: Extract<InitialPlanReview, { kind: "guided" }>;
+  ownerId: string;
   onOpenBaseline: () => void;
   onOpenRaceGoal: () => void;
   onOpenAccess: () => void;
 }) {
   return (
     <>
+      <TrainingTimeQuestion ownerId={ownerId} />
       <Card title="Guided setup">
         <Body>
           Source · Athlete-reported baseline
