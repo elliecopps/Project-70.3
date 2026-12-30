@@ -5,7 +5,9 @@ Open **Coach → Open planning review** in the connected app. The review has two
 - **Existing plan.** Review the exact plan linked to the baseline. The phase and week number follow the athlete-confirmed position in Coach. The review displays scheduled workouts for the current local week and the next local week, including empty weeks and skipped workouts. A missing anchor leaves week numbers unknown. If the linked plan is missing or no longer active, return to Training baseline to select a plan.
 - **Guided setup.** Review the saved event, reported training, experience, sport permissions, race goal, and available training access. Enter missing information using the existing account settings. Your reported training and saved calendar remain separate.
 
-The review is read-only and makes no AI request. It does not change a workout, set a pace or intensity, write a proposal or treat missing information as clinical clearance. New prescriptions need the qualified coaching and safety review described in the [release evidence](adaptive-planning-evidence.md).
+In guided setup, **Usual training time** asks how much time is usually available for training on each weekday. Enter whole minutes for the total time available that day. Leave an unknown day blank and enter `0` for a day you cannot train. Saving records a recurring preference. Individual trips, rest preferences and sessions keep their own records.
+
+This workflow makes no AI request. Saved weekday minutes support future day-level scheduling without assigning a start time, creating a workout or approving a plan. New prescriptions need the qualified coaching and safety review described in the [release evidence](adaptive-planning-evidence.md).
 
 ## Verify on a private test project
 
@@ -15,4 +17,6 @@ The review is read-only and makes no AI request. It does not change a workout, s
 4. Save a guided baseline with one explicitly zero training measurement and one blank. Return to the review and check that they remain distinct. Confirm that the review does not add any workouts.
 5. Sign in as a second test athlete. Opening the planning review should show that athlete's baseline or prompt them to create one.
 
-The [mobile web captures](../verification/initial-plan-review.jpg) show the existing-plan and guided paths at 390 and 320 px with fabricated data. Native accessibility and keyboard behavior still need device testing.
+Apply the weekly training time migration. In guided setup, save `45` on Monday and `0` on Tuesday and leave Wednesday blank. Reopen the review and confirm all three states. Edit the values from a second tab before saving in the first tab and confirm it offers a refresh. Open Calendar to confirm the original workouts are preserved.
+
+The [planning review captures](../verification/initial-plan-review.jpg) and [training time captures](../verification/coach-training-time.jpg) show the flows at 390 and 320 px with fabricated data. Native accessibility and keyboard behavior still need device testing.
