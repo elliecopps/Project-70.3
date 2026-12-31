@@ -5,15 +5,23 @@ import {
   waitFor,
 } from "@testing-library/react-native";
 import { PlanningReviewScreen } from "./PlanningReviewScreen";
+import { todayInZone } from "../planner/schema";
 
 const mockLoadReview = jest.fn();
 const mockLoadTrainingTime = jest.fn();
+const mockLatestBenchmark = jest.fn();
 const owner = "10000000-0000-4000-8000-000000000001";
 jest.mock("../initial-plan/repository", () => ({
   loadInitialPlanReview: (...args: unknown[]) => mockLoadReview(...args),
 }));
 jest.mock("../availability/trainingTimeRepository", () => ({
   loadTrainingTime: (...args: unknown[]) => mockLoadTrainingTime(...args),
+}));
+jest.mock("../../lib/supabase", () => ({ backend: () => ({}) }));
+jest.mock("../benchmarks/repository", () => ({
+  createTrainingBenchmarkRepository: () => ({
+    latest: (...args: unknown[]) => mockLatestBenchmark(...args),
+  }),
 }));
 jest.mock("../account/AccountProvider", () => ({
   useAccount: () => ({ session: { user: { id: owner } } }),
@@ -53,6 +61,7 @@ beforeEach(() => {
     minutes: null,
     revision: null,
   });
+  mockLatestBenchmark.mockReset().mockResolvedValue(null);
 });
 
 it("shows guided context, per-sport permissions, and actionable gaps without inventing prescriptions", async () => {
@@ -71,7 +80,9 @@ it("shows guided context, per-sport permissions, and actionable gaps without inv
   });
   await render(<PlanningReviewScreen {...props} />);
 
-  expect(await screen.findByText("Swim · No measures reported")).toBeTruthy();
+  expect(await screen.findByText("Coach planning snapshot")).toBeTruthy();
+  expect((await screen.findAllByText(/No eligible dated test/)).length).toBe(3);
+  expect(screen.getByRole("header", { name: "Run" })).toBeTruthy();
   expect(screen.getByText("Bike · Coach authorship enabled")).toBeTruthy();
   expect(screen.getByText("Run · Coach authorship off")).toBeTruthy();
   expect(screen.getByText(/recent training measures by sport/)).toBeTruthy();
@@ -85,6 +96,51 @@ it("shows guided context, per-sport permissions, and actionable gaps without inv
   ).toBeTruthy();
   expect(mockLoadReview).toHaveBeenCalledWith(owner, "America/Chicago");
   expect(mockLoadTrainingTime).toHaveBeenCalledWith(owner);
+  expect(mockLatestBenchmark).toHaveBeenCalledWith("swim", expect.any(String));
+  expect(mockLatestBenchmark).toHaveBeenCalledWith("bike", expect.any(String));
+  expect(mockLatestBenchmark).toHaveBeenCalledWith("run", expect.any(String));
+});
+
+it("shows reported zeroes and dated normalized references with explicit units and pool context", async () => {
+  mockLoadReview.mockResolvedValue({
+    kind: "guided",
+    baseline: {
+      ...baseline,
+      recentTraining: {
+        run: { sessions: 0, minutes: 0, distanceMeters: 0 },
+        swim: { sessions: 2, minutes: 90, distanceMeters: 3000 },
+      },
+    },
+    baselineUpdatedAt: null,
+    goal: {
+      name: "Lake Tri",
+      distance_label: "70.3 mi",
+      race_date: "2026-09-12",
+    },
+    availabilitySummary: null,
+    missingInformation: [],
+  });
+  mockLatestBenchmark.mockImplementation(async (kind: string) =>
+    kind === "swim"
+      ? {
+          kind: "swim",
+          id: "swim-id",
+          observedOn: todayInZone("America/Chicago"),
+          createdAt: "2026-06-01T12:00:00Z",
+          distanceMeters: 400,
+          elapsedSeconds: 480,
+          poolLengthMeters: 25,
+        }
+      : null,
+  );
+  await render(<PlanningReviewScreen {...props} />);
+  expect(
+    await screen.findByText("0 sessions/week · 0 min/week · 0 m/week"),
+  ).toBeTruthy();
+  expect(
+    await screen.findByText(/2:00 \/100 m reference · tested .* · 25 m pool/),
+  ).toBeTruthy();
+  expect(screen.getByText("Lake Tri · 70.3 mi · 2026-09-12")).toBeTruthy();
 });
 
 it("keeps the confirmed existing plan weeks and date-only workouts visible", async () => {

@@ -12,6 +12,7 @@ import type {
   InitialPlanWorkout,
 } from "../initial-plan/model";
 import { phaseLabels } from "../coaching/trainingPosition";
+import { CoachPlanningSnapshot } from "./CoachPlanningSnapshot";
 
 export function PlanningReviewScreen({
   onBack,
@@ -136,6 +137,7 @@ function PlanningReviewContent({
         <GuidedReview
           review={review}
           ownerId={ownerId}
+          timeZone={timeZone}
           onOpenBaseline={onOpenBaseline}
           onOpenRaceGoal={onOpenRaceGoal}
           onOpenAccess={onOpenAccess}
@@ -163,12 +165,14 @@ function PlanningReviewContent({
 function GuidedReview({
   review,
   ownerId,
+  timeZone,
   onOpenBaseline,
   onOpenRaceGoal,
   onOpenAccess,
 }: {
   review: Extract<InitialPlanReview, { kind: "guided" }>;
   ownerId: string;
+  timeZone: string;
   onOpenBaseline: () => void;
   onOpenRaceGoal: () => void;
   onOpenAccess: () => void;
@@ -188,15 +192,6 @@ function GuidedReview({
           )?.[1] ?? "Event not specified"}
         </Body>
         <Body>Experience · {review.baseline.experience ?? "Not provided"}</Body>
-        <Body>
-          Recent training · Athlete-reported. Missing measures are unknown.
-        </Body>
-        {(["swim", "bike", "run", "strength"] as const).map((sport) => (
-          <Body key={sport}>
-            {sportNames[sport]} ·{" "}
-            {recentMeasures(review.baseline.recentTraining?.[sport])}
-          </Body>
-        ))}
         <Action
           title="Review training baseline"
           variant="secondary"
@@ -220,6 +215,11 @@ function GuidedReview({
           />
         </Card>
       )}
+      <CoachPlanningSnapshot
+        ownerId={ownerId}
+        timeZone={timeZone}
+        baseline={review.baseline}
+      />
       <Card title="Training access">
         <Body>
           {review.availabilitySummary ??
@@ -381,19 +381,6 @@ function dateLabel(value: string) {
     day: "numeric",
     timeZone: "UTC",
   }).format(new Date(`${value}T12:00:00Z`));
-}
-
-function recentMeasures(value: Record<string, number> | undefined) {
-  if (!value || Object.keys(value).length === 0) return "No measures reported";
-  const labels: Record<string, string> = {
-    sessions: "sessions/week",
-    minutes: "minutes/week",
-    distanceMeters: "distance (m/week)",
-    longestMinutes: "longest (min)",
-  };
-  return Object.entries(value)
-    .map(([key, amount]) => `${labels[key] ?? key}: ${amount}`)
-    .join(" · ");
 }
 
 function linkStateMessage(
