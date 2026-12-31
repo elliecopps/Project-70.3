@@ -2,7 +2,8 @@ import {
   type Availability,
   type WorkTrip,
 } from "../../src/features/availability/model";
-import { simulateWeek } from "../../src/features/coaching/weekSimulation";
+import { timeZoneSchema } from "../../src/features/account/model";
+import { placeInitialBlock } from "../../src/features/coaching/initialBlockPlacement";
 import type { TrainingPhase } from "../../src/features/coaching/trainingPosition";
 import {
   localDateSchema,
@@ -37,10 +38,14 @@ type Fixture = {
   authoringSports: readonly Sport[];
   days: readonly {
     date: string;
-    minutes: number;
+    minutes: number | null;
     sports: readonly Sport[];
   }[];
-  commitments: readonly { date: string; hard: boolean }[];
+  commitments: readonly {
+    date: string;
+    hard: boolean;
+    totalMinutes?: number | null;
+  }[];
   availability: Availability;
   trips: readonly WorkTrip[];
 };
@@ -75,6 +80,10 @@ export function rehearseInitialBlock(fixture: Fixture): Rehearsal {
       reasons: ["The fixture must supply an explicit clear safety state."],
     };
   if (
+    !template.id.trim() ||
+    !Number.isSafeInteger(template.version) ||
+    template.version < 1 ||
+    !timeZoneSchema.safeParse(timeZone).success ||
     !localDateSchema.safeParse(asOfDate).success ||
     !localDateSchema.safeParse(weekStart).success ||
     mondayOf(weekStart) !== weekStart ||
@@ -137,65 +146,37 @@ export function rehearseInitialBlock(fixture: Fixture): Rehearsal {
       ],
     };
 
-  const simulation = simulateWeek({
-    sourcePlanId: template.id,
-    sourceVersion: template.version,
-    activePlanId: template.id,
-    activeVersion: template.version,
+  const placement = placeInitialBlock({
     weekStart,
-    weekNumber: 1,
-    asOfDate,
-    timeZone,
-    phase: template.phase,
-    workouts: template.workouts.map(({ id, sport, hard, priority }) => ({
-      id,
-      sport,
-      hard,
-      priority,
-      scheduled_date: weekStart,
-      scheduled_time: null,
-      time_zone: timeZone,
-      outcome: "planned",
-      fixed: false,
-    })),
-    eligible: Object.fromEntries(
-      template.workouts.map(({ id, sport, totalMinutes, hard }) => [
+    workouts: template.workouts.map(
+      ({ id, sport, hard, priority, totalMinutes }) => ({
         id,
-        days
-          .filter(
-            ({ date, minutes, sports }) =>
-              minutes >= totalMinutes &&
-              sports.includes(sport) &&
-              !commitments.some((commitment) => commitment.date === date) &&
-              (!hard ||
-                spacing === null ||
-                !hardCommitments.some(
-                  (commitment) =>
-                    date >= shiftDate(commitment.date, -spacing) &&
-                    date <= shiftDate(commitment.date, spacing),
-                )),
-          )
-          .map(({ date }) => ({ date })),
-      ]),
+        sport,
+        hard,
+        priority,
+        totalMinutes,
+      }),
     ),
+    days,
+    commitments,
     availability,
     trips,
-    recoveryHardDaySpacing: spacing,
-    safetyHold: false,
   });
-  if (simulation.status === "defer")
+  if (placement.status !== "placed")
     return {
       status: "defer",
-      reasons: simulation.issues.map(({ reason, workoutId }) =>
-        workoutId ? `${workoutId}: ${reason}` : reason,
-      ),
+      reasons: [
+        placement.status === "impossible"
+          ? `The initial block is infeasible: ${placement.reason}`
+          : `The initial block needs confirmation: ${placement.reason}`,
+      ],
     };
 
-  const dates = new Map(
-    simulation.placements.map(({ workoutId, date }) => [workoutId, date]),
+  const placementDates = new Map(
+    placement.placements.map(({ workoutId, date }) => [workoutId, date]),
   );
   const workouts = template.workouts.flatMap((workout) => {
-    const date = dates.get(workout.id);
+    const date = placementDates.get(workout.id);
     return date ? [{ ...workout, date }] : [];
   });
   if (workouts.length !== template.workouts.length)
