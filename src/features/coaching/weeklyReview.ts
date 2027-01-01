@@ -40,7 +40,8 @@ export type WeeklyReviewInput = Readonly<{
 export const weeklyReviewQuestions = {
   repeatedFatigue:
     "You reported unusual tiredness more than once. How has your recovery felt, and is anything affecting it?",
-  repeatedPaceMisses: "What context affected these pace target outcomes?",
+  repeatedPaceMisses: (sport: string) =>
+    `What affected your ${sport} pace targets in these workouts?`,
 } as const;
 
 export type WeeklyReviewSignal = Readonly<{
@@ -54,6 +55,8 @@ export type WeeklyReviewSignal = Readonly<{
   weekStart: string;
   summary: string;
   evidenceIds: readonly string[];
+  sport?: string;
+  question?: string;
 }>;
 
 export type WeeklyReview = Readonly<{
@@ -85,6 +88,8 @@ export function buildWeeklyReview(input: WeeklyReviewInput): WeeklyReview {
   );
   const signals: WeeklyReviewSignal[] = [];
   const followUpQuestions: string[] = [];
+  const recoveryQuestions: string[] = [];
+  const targetQuestions: string[] = [];
   const prompts: string[] = [];
 
   for (const week of weeks) {
@@ -159,8 +164,9 @@ export function buildWeeklyReview(input: WeeklyReviewInput): WeeklyReview {
         weekStart: week.weekStart,
         summary: `Repeated athlete reports of unusual tiredness (${uniqueHighFatigue.length} distinct reports).`,
         evidenceIds: uniqueHighFatigue.map((report) => report.id),
+        question: weeklyReviewQuestions.repeatedFatigue,
       });
-      followUpQuestions.push(weeklyReviewQuestions.repeatedFatigue);
+      recoveryQuestions.push(weeklyReviewQuestions.repeatedFatigue);
       prompts.push(
         "Review recovery and the surrounding training context before considering a plan change.",
       );
@@ -187,17 +193,25 @@ export function buildWeeklyReview(input: WeeklyReviewInput): WeeklyReview {
       week.paceTargetOutcomes ?? [],
       (report) => `${report.sport}:${report.outcome}`,
     );
-    const explicitMisses = paceOutcomes.filter(
-      (pace) => pace.outcome === "missed",
-    );
-    if (explicitMisses.length >= 2) {
+    const missesBySport = new Map<string, string[]>();
+    for (const pace of paceOutcomes) {
+      if (pace.outcome !== "missed") continue;
+      const ids = missesBySport.get(pace.sport) ?? [];
+      ids.push(pace.id);
+      missesBySport.set(pace.sport, ids);
+    }
+    for (const [sport, evidenceIds] of missesBySport) {
+      if (evidenceIds.length < 2) continue;
+      const question = weeklyReviewQuestions.repeatedPaceMisses(sport);
       signals.push({
         kind: "repeated_pace_target_misses",
         weekStart: week.weekStart,
-        summary: `Repeated missed pace targets (${explicitMisses.length} distinct reports).`,
-        evidenceIds: explicitMisses.map((pace) => pace.id),
+        summary: `Repeated missed ${sport} pace targets (${evidenceIds.length} distinct reports).`,
+        evidenceIds,
+        sport,
+        question,
       });
-      followUpQuestions.push(weeklyReviewQuestions.repeatedPaceMisses);
+      targetQuestions.push(question);
       prompts.push(
         "Discuss the recorded pace outcomes and their context before drawing conclusions about progress.",
       );
@@ -213,7 +227,10 @@ export function buildWeeklyReview(input: WeeklyReviewInput): WeeklyReview {
             : `${pace.sport} pace target outcome: ${pace.outcome}.`,
         evidenceIds: [pace.id],
       });
-      if (pace.outcome === "missed" && explicitMisses.length < 2) {
+      if (
+        pace.outcome === "missed" &&
+        missesBySport.get(pace.sport)?.length === 1
+      ) {
         followUpQuestions.push(
           `What context affected the ${pace.sport} pace target outcome?`,
         );
@@ -238,7 +255,13 @@ export function buildWeeklyReview(input: WeeklyReviewInput): WeeklyReview {
 
   return {
     signals,
-    followUpQuestions: [...new Set(followUpQuestions)],
+    followUpQuestions: [
+      ...new Set([
+        ...recoveryQuestions,
+        ...targetQuestions,
+        ...followUpQuestions,
+      ]),
+    ],
     prompts: [...new Set(prompts)],
   };
 }

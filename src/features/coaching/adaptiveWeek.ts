@@ -2,7 +2,6 @@ import { localDateSchema, mondayOf, shiftDate } from "../planner/schema";
 import { timeZoneSchema } from "../account/model";
 import {
   buildWeeklyReview,
-  weeklyReviewQuestions,
   type WeeklyReview,
   type WeeklyReviewWeek,
 } from "./weeklyReview";
@@ -166,13 +165,9 @@ export function draftAdaptiveWeek(
       signal.kind === "repeated_pace_target_misses",
   );
   if (repeated) {
-    const question =
-      repeated.kind === "repeated_fatigue_report"
-        ? weeklyReviewQuestions.repeatedFatigue
-        : weeklyReviewQuestions.repeatedPaceMisses;
     return blocked(
       "Repeated feedback needs clarification before placements can be drafted.",
-      question,
+      repeated.question,
       repeated.evidenceIds,
     );
   }
