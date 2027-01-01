@@ -113,8 +113,10 @@ it("shows ordered swim blocks, repeats, rest, and lengths from the explicit demo
   expect(screen.getByRole("header", { name: "Technique" })).toBeTruthy();
   expect(screen.getByRole("header", { name: "Cool down" })).toBeTruthy();
   expect(screen.getByText(/8 × 50 m/)).toBeTruthy();
-  expect(screen.getByText(/20 sec rest/)).toBeTruthy();
-  expect(screen.getByText(/2 lengths each · 25 m pool/)).toBeTruthy();
+  expect(screen.getByText("20 sec rest")).toBeTruthy();
+  expect(screen.getByText("8 × 50 m · 2 lengths each")).toBeTruthy();
+  expect(screen.getByText("25 m")).toBeTruthy();
+  expect(screen.queryByText(/25 m pool/)).toBeNull();
   expect(screen.getByText(/loose fist/)).toBeTruthy();
 });
 
@@ -181,7 +183,7 @@ it("shows whole pool lengths only when a connected swimmer has a saved pool leng
         <WorkoutDetailRoute />
       </ProfileProvider>,
     );
-    expect(screen.getByText(/2 lengths each · 50 m pool/)).toBeTruthy();
+    expect(screen.getByText("3 × 100 m · 2 lengths each")).toBeTruthy();
     await rerender(
       <ProfileProvider
         settings={{ time_zone: "America/Chicago", pool_length_m: null }}

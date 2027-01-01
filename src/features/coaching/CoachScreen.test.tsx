@@ -133,6 +133,9 @@ it("saves and displays a topic conversation and validated reply", async () => {
   await fireEvent.press(
     await screen.findByRole("button", { name: "Enable AI coaching" }),
   );
+  await fireEvent.press(
+    await screen.findByRole("button", { name: "Choose a topic" }),
+  );
   await waitFor(() =>
     expect(
       screen.getByRole("button", { name: "Start Weekly Planning & Review" }),
@@ -181,6 +184,9 @@ it("keeps a saved message retryable when the provider is unavailable", async () 
   await render(<CoachScreen />);
   await fireEvent.press(
     await screen.findByRole("button", { name: "Enable AI coaching" }),
+  );
+  await fireEvent.press(
+    await screen.findByRole("button", { name: "Choose a topic" }),
   );
   await waitFor(() =>
     expect(

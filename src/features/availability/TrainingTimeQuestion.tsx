@@ -146,21 +146,31 @@ export function TrainingTimeQuestion({ ownerId }: { ownerId: string }) {
         ) : skipped ? (
           <Body>Skipped for now · not saved</Body>
         ) : (
-          <Body>How many minutes are usually available each day?</Body>
+          <>
+            <Body>
+              How many minutes can you usually train each day? Leave a day blank
+              if you are unsure; enter 0 if you cannot train that day.
+            </Body>
+            <Body>
+              Skipping leaves your training time unknown and saves nothing.
+            </Body>
+          </>
         )}
         {hasSavedValues ? (
           <Action
             title="Edit training time"
             variant="secondary"
+            compact
             onPress={() => {
               setError("");
               setExpanded(true);
             }}
           />
         ) : (
-          <View>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
             <Action
               title="Set training time"
+              compact
               onPress={() => {
                 setError("");
                 setSkipped(false);
@@ -171,6 +181,7 @@ export function TrainingTimeQuestion({ ownerId }: { ownerId: string }) {
               <Action
                 title="Skip for now"
                 variant="quiet"
+                compact
                 onPress={() => {
                   setSkipped(true);
                   setError("");
@@ -223,12 +234,14 @@ export function TrainingTimeQuestion({ ownerId }: { ownerId: string }) {
       ) : null}
       <Action
         title="Save training time"
+        compact
         onPress={() => void save()}
         disabled={busy || conflict || unchanged}
       />
       <Action
         title="Cancel"
         variant="quiet"
+        compact
         onPress={() => {
           setDraft(toDraft(minutes));
           setError("");

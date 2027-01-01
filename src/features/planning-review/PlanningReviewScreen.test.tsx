@@ -82,7 +82,9 @@ it("shows guided context, per-sport permissions, and actionable gaps without inv
 
   expect(await screen.findByText("Coach planning snapshot")).toBeTruthy();
   expect((await screen.findAllByText(/No eligible dated test/)).length).toBe(3);
-  expect(screen.getByRole("header", { name: "Run" })).toBeTruthy();
+  expect(
+    screen.getByRole("header", { name: "Reported training · athlete-entered" }),
+  ).toBeTruthy();
   expect(screen.getByText("Bike · Coach authorship enabled")).toBeTruthy();
   expect(screen.getByText("Run · Coach authorship off")).toBeTruthy();
   expect(screen.getByText(/recent training measures by sport/)).toBeTruthy();
@@ -109,6 +111,7 @@ it("shows reported zeroes and dated normalized references with explicit units an
       recentTraining: {
         run: { sessions: 0, minutes: 0, distanceMeters: 0 },
         swim: { sessions: 2, minutes: 90, distanceMeters: 3000 },
+        strength: { sessions: 0, minutes: 0 },
       },
     },
     baselineUpdatedAt: null,
@@ -136,6 +139,19 @@ it("shows reported zeroes and dated normalized references with explicit units an
   await render(<PlanningReviewScreen {...props} />);
   expect(
     await screen.findByText("0 sessions/week · 0 min/week · 0 m/week"),
+  ).toBeTruthy();
+  expect(await screen.findByText("Strength")).toBeTruthy();
+  expect(await screen.findByText("0 sessions/week · 0 min/week")).toBeTruthy();
+  const reportHeading = screen.getByRole("header", {
+    name: "Reported training · athlete-entered",
+  });
+  const benchmarkHeading = screen.getByRole("header", {
+    name: "Dated benchmarks · manual test entries",
+  });
+  expect(reportHeading).toBeTruthy();
+  expect(benchmarkHeading).toBeTruthy();
+  expect(
+    screen.getByRole("button", { name: "Review performance benchmarks" }),
   ).toBeTruthy();
   expect(
     await screen.findByText(/2:00 \/100 m reference · tested .* · 25 m pool/),

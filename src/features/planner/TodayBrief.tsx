@@ -1,5 +1,12 @@
 import { ReactNode, useState } from "react";
-import { Image, Pressable, StyleSheet, Text, View } from "react-native";
+import {
+  Image,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 import { Body } from "../../components/ui/Screen";
 import { palette } from "../../components/ui/palette";
 import { PlannedSession, Sport } from "../training/model";
@@ -194,7 +201,9 @@ export function TodayBrief({
                 />
                 <View style={styles.rowCopy}>
                   <Text style={styles.rowKicker}>
-                    {item.dateLabel} · {sportName[item.sport]}
+                    {next
+                      ? sportName[item.sport]
+                      : `${item.dateLabel} · ${sportName[item.sport]}`}
                   </Text>
                   <Text style={styles.rowTitle}>{item.title}</Text>
                   <Text style={styles.rowMeta}>{item.summary}</Text>
@@ -217,6 +226,46 @@ export function TodayBrief({
           )}
         </View>
       )}
+      <View style={styles.week}>
+        <Text accessibilityRole="header" style={styles.weekTitle}>
+          This week
+        </Text>
+        <Text style={styles.weekSummary}>
+          {recordedCount === null
+            ? "No activity records in this demo"
+            : `${recordedCount} ${recordedCount === 1 ? "activity" : "activities"} recorded`}{" "}
+          · {plannedCount} {plannedCount === 1 ? "workout" : "workouts"} planned
+        </Text>
+        <View style={styles.weekActions}>
+          {onCalendar && next && (
+            <Pressable
+              accessibilityRole="button"
+              onPress={onCalendar}
+              style={styles.inlineAction}
+            >
+              <Text style={styles.textAction}>View Calendar ›</Text>
+            </Pressable>
+          )}
+          {onProgress && (
+            <Pressable
+              accessibilityRole="button"
+              onPress={onProgress}
+              style={styles.inlineAction}
+            >
+              <Text style={styles.textAction}>View Progress ›</Text>
+            </Pressable>
+          )}
+          {onRefresh && (
+            <Pressable
+              accessibilityRole="button"
+              onPress={onRefresh}
+              style={styles.inlineAction}
+            >
+              <Text style={styles.textAction}>Refresh training</Text>
+            </Pressable>
+          )}
+        </View>
+      </View>
       <View style={styles.race}>
         <View style={styles.raceCopy}>
           <Text style={styles.raceLabel}>
@@ -257,35 +306,6 @@ export function TodayBrief({
       </View>
       {goalForm}
       {workoutForm}
-      <View style={styles.week}>
-        <Text accessibilityRole="header" style={styles.weekTitle}>
-          This week
-        </Text>
-        <Text style={styles.weekSummary}>
-          {recordedCount === null
-            ? "No activity records in this demo"
-            : `${recordedCount} ${recordedCount === 1 ? "activity" : "activities"} recorded`}{" "}
-          · {plannedCount} {plannedCount === 1 ? "workout" : "workouts"} planned
-        </Text>
-        {onProgress && (
-          <Pressable
-            accessibilityRole="button"
-            onPress={onProgress}
-            style={styles.inlineAction}
-          >
-            <Text style={styles.textAction}>View Progress ›</Text>
-          </Pressable>
-        )}
-        {onRefresh && (
-          <Pressable
-            accessibilityRole="button"
-            onPress={onRefresh}
-            style={styles.inlineAction}
-          >
-            <Text style={styles.textAction}>Refresh training</Text>
-          </Pressable>
-        )}
-      </View>
     </>
   );
 }
@@ -328,9 +348,10 @@ const styles = StyleSheet.create({
   },
   workoutTitle: {
     color: "#FFFFFF",
-    fontSize: 28,
-    lineHeight: 34,
-    fontWeight: "700",
+    fontFamily: Platform.OS === "android" ? "serif" : "Georgia",
+    fontSize: 31,
+    lineHeight: 36,
+    fontWeight: "400",
   },
   meta: { color: "#FFFFFF", fontSize: 16, lineHeight: 23 },
   cta: {
@@ -400,7 +421,7 @@ const styles = StyleSheet.create({
     backgroundColor: "#E8EADF",
     borderRadius: 14,
     padding: 16,
-    marginTop: 20,
+    marginTop: 16,
     gap: 8,
   },
   raceCopy: { gap: 4 },
@@ -428,6 +449,7 @@ const styles = StyleSheet.create({
   },
   goalActionText: { color: palette.forest, fontSize: 14, fontWeight: "700" },
   week: { paddingTop: 24, gap: 4 },
+  weekActions: { flexDirection: "row", flexWrap: "wrap", columnGap: 16 },
   weekTitle: {
     color: palette.ink,
     fontSize: 21,

@@ -41,7 +41,7 @@ it("shares a confirmed server reschedule with Today and preserves state on failu
     </PlannerProvider>,
   );
   await fireEvent.press(
-    screen.getByRole("button", { name: "Move workout: Personal swim" }),
+    screen.getByRole("button", { name: /^Move workout: Personal swim,/ }),
   );
   await fireEvent.changeText(
     screen.getByLabelText("Destination date (YYYY-MM-DD)"),
@@ -117,7 +117,7 @@ it("explains stale schedule conflicts and keeps the move sheet open for review",
     </PlannerProvider>,
   );
   await fireEvent.press(
-    screen.getByRole("button", { name: "Move workout: Personal swim" }),
+    screen.getByRole("button", { name: /^Move workout: Personal swim,/ }),
   );
   await fireEvent.changeText(
     screen.getByLabelText("Destination date (YYYY-MM-DD)"),
@@ -134,6 +134,10 @@ it("explains stale schedule conflicts and keeps the move sheet open for review",
 
 it("opens untimed moves without assigning midnight or a default time and preserves cancel", async () => {
   const date = todayInZone(Intl.DateTimeFormat().resolvedOptions().timeZone);
+  const companionDate = shiftDate(
+    date,
+    new Date(`${date}T12:00:00Z`).getUTCDay() === 0 ? -1 : 1,
+  );
   const workout = {
     id: "40000000-0000-4000-8000-000000000004",
     title: "Untimed strength",
@@ -144,14 +148,21 @@ it("opens untimed moves without assigning midnight or a default time and preserv
     status: "planned",
     workout_steps: [{ id: "main", label: "Strength", instruction: "Lift" }],
   };
-  mockLoad.mockResolvedValue({ sessions: [workout], goal: null });
+  const companion = {
+    ...workout,
+    id: "40000000-0000-4000-8000-000000000010",
+    title: "Companion run",
+    sport: "run",
+    scheduled_date: companionDate,
+  };
+  mockLoad.mockResolvedValue({ sessions: [workout, companion], goal: null });
   await render(
     <PlannerProvider>
       <PersonalCalendar />
     </PlannerProvider>,
   );
   await fireEvent.press(
-    screen.getByRole("button", { name: "Move workout: Untimed strength" }),
+    screen.getByRole("button", { name: /^Move workout: Untimed strength,/ }),
   );
   expect(screen.getByText(`Originally scheduled ${date}`)).toBeTruthy();
   expect(screen.getByText("BEFORE")).toBeTruthy();
@@ -166,6 +177,8 @@ it("opens untimed moves without assigning midnight or a default time and preserv
   expect(
     screen.queryByRole("button", { name: "Mark workout skipped" }),
   ).toBeNull();
+  expect(screen.getByText("Untimed strength")).toBeTruthy();
+  expect(screen.getByText("Companion run")).toBeTruthy();
 });
 
 it("keeps skip, restore, and undo controls behind an explicit Manage workout action", async () => {
@@ -227,7 +240,7 @@ it("allows a date-only move to preserve an untimed session", async () => {
     </PlannerProvider>,
   );
   await fireEvent.press(
-    screen.getByRole("button", { name: "Move workout: Untimed strength" }),
+    screen.getByRole("button", { name: /^Move workout: Untimed strength,/ }),
   );
   await fireEvent.changeText(
     screen.getByLabelText("Destination date (YYYY-MM-DD)"),
@@ -263,7 +276,7 @@ it("converts legacy timed sessions to the day-only schedule when moved", async (
     </PlannerProvider>,
   );
   await fireEvent.press(
-    screen.getByRole("button", { name: "Move workout: Timed swim" }),
+    screen.getByRole("button", { name: /^Move workout: Timed swim,/ }),
   );
   await fireEvent.changeText(
     screen.getByLabelText("Destination date (YYYY-MM-DD)"),

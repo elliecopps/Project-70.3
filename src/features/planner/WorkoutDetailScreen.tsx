@@ -135,14 +135,10 @@ function StepList({ session }: { session: WorkoutView }) {
         const lengths =
           length && step.distanceMeters ? step.distanceMeters / length : null;
         const displayedStructure = [
-          structure
-            ? `${structure}${
-                lengths && Number.isInteger(lengths)
-                  ? ` · ${lengths} ${lengths === 1 ? "length" : "lengths"}${step.repeats != null ? " each" : ""}${length ? ` · ${length} m pool` : ""}`
-                  : ""
-              }`
+          structure,
+          lengths && Number.isInteger(lengths)
+            ? `${lengths} ${lengths === 1 ? "length" : "lengths"}${step.repeats != null ? " each" : ""}`
             : "",
-          step.restSeconds != null ? `${step.restSeconds} sec rest` : "",
         ]
           .filter(Boolean)
           .join(" · ");
@@ -157,6 +153,9 @@ function StepList({ session }: { session: WorkoutView }) {
               </Text>
               {displayedStructure ? (
                 <Text style={styles.detail}>{displayedStructure}</Text>
+              ) : null}
+              {step.restSeconds != null ? (
+                <Text style={styles.rest}>{step.restSeconds} sec rest</Text>
               ) : null}
               <Text style={styles.instruction}>{step.instruction}</Text>
             </View>
@@ -233,19 +232,15 @@ function OwnedDetail({ id }: { id: string }) {
         }
       />
       <StepList session={view} />
-      {ownerId &&
-        session.status === "planned" &&
-        session.sport !== "strength" &&
-        !actual &&
-        !editing &&
-        !recording && (
-          <WorkoutBenchmarkReference
-            key={`${ownerId}:${session.sport}`}
-            ownerId={ownerId}
-            sport={session.sport}
-            timeZone={profile?.time_zone ?? session.time_zone}
-          />
-        )}
+      {session.status !== "skipped" && !actual && !recording && !editing && (
+        <Action
+          title="Record activity"
+          variant="primary"
+          compact
+          disabled={loading || Boolean(error)}
+          onPress={() => setRecording(true)}
+        />
+      )}
       {editing ? (
         <SessionControls
           key={session.id}
@@ -258,16 +253,9 @@ function OwnedDetail({ id }: { id: string }) {
         <Action
           title="Edit workout"
           variant="secondary"
+          compact
           onPress={() => setEditing(true)}
           disabled={recording || loading || Boolean(error)}
-        />
-      )}
-      {session.status !== "skipped" && !actual && !recording && !editing && (
-        <Action
-          title="Record activity"
-          variant="primary"
-          disabled={loading || Boolean(error)}
-          onPress={() => setRecording(true)}
         />
       )}
       {recording && (
@@ -281,6 +269,19 @@ function OwnedDetail({ id }: { id: string }) {
         session={session}
         disabled={recording || loading || Boolean(error)}
       />
+      {ownerId &&
+        session.status === "planned" &&
+        session.sport !== "strength" &&
+        !actual &&
+        !editing &&
+        !recording && (
+          <WorkoutBenchmarkReference
+            key={`${ownerId}:${session.sport}`}
+            ownerId={ownerId}
+            sport={session.sport}
+            timeZone={profile?.time_zone ?? session.time_zone}
+          />
+        )}
       <Pressable
         accessibilityRole="button"
         style={styles.textAction}
@@ -355,10 +356,11 @@ const styles = StyleSheet.create({
   },
   title: {
     color: palette.ink,
+    fontFamily: "Georgia",
     fontSize: 34,
     lineHeight: 39,
-    fontWeight: "700",
-    letterSpacing: -0.5,
+    fontWeight: "400",
+    letterSpacing: -0.6,
   },
   sportPill: {
     alignSelf: "flex-start",
@@ -416,6 +418,12 @@ const styles = StyleSheet.create({
   stepCopy: { flex: 1, gap: 5 },
   stepTitle: { fontSize: 17, fontWeight: "700", color: palette.ink },
   detail: {
+    fontSize: 14,
+    lineHeight: 20,
+    color: palette.forest,
+    fontWeight: "700",
+  },
+  rest: {
     fontSize: 14,
     lineHeight: 20,
     color: palette.forest,
