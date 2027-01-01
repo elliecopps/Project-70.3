@@ -75,6 +75,7 @@ export function CoachScreen({
     [],
   );
   const [showSettings, setShowSettings] = useState(false);
+  const [showTopics, setShowTopics] = useState(false);
   const [recentConversationId, setRecentConversationId] = useState<string>();
   const [selected, setSelected] = useState<CoachingConversation | null>(null);
   const [messages, setMessages] = useState<CoachingMessage[]>([]);
@@ -306,20 +307,28 @@ export function CoachScreen({
                   />
                 </Card>
               )}
-              <View style={styles.topics}>
-                <Text accessibilityRole="header" style={styles.sectionTitle}>
-                  Choose a coaching topic
-                </Text>
-                {topics.map((topic) => (
-                  <CoachRow
-                    key={topic.key}
-                    label={`Start ${topic.title}`}
-                    title={topic.title}
-                    onPress={() => void start(topic.key)}
-                    disabled={saving}
-                  />
-                ))}
-              </View>
+              <Card title="Coaching">
+                <CoachRow
+                  label={showTopics ? "Hide coaching topics" : "Choose a topic"}
+                  title={showTopics ? "Hide topics" : "Choose a topic"}
+                  expanded={showTopics}
+                  onPress={() => setShowTopics((visible) => !visible)}
+                  disabled={saving}
+                />
+                {showTopics ? (
+                  <View style={styles.topics}>
+                    {topics.map((topic) => (
+                      <CoachRow
+                        key={topic.key}
+                        label={`Start ${topic.title}`}
+                        title={topic.title}
+                        onPress={() => void start(topic.key)}
+                        disabled={saving}
+                      />
+                    ))}
+                  </View>
+                ) : null}
+              </Card>
               {conversations.length > 1 && (
                 <Card title="Other conversations">
                   {conversations
@@ -345,6 +354,7 @@ export function CoachScreen({
                   setSelected(null);
                   setMessages([]);
                   setError("");
+                  setShowTopics(true);
                 }}
                 disabled={saving}
               />
@@ -411,6 +421,7 @@ export function CoachScreen({
                 showSettings ? "Hide Coach settings" : "Open Coach settings"
               }
               variant="secondary"
+              compact
               onPress={() => setShowSettings(!showSettings)}
               disabled={saving}
             />
@@ -548,6 +559,32 @@ export function CoachScreen({
     </>
   );
 
+  const planGroup = !panel ? (
+    <View style={styles.planGroup}>
+      <Card title="Your plan">
+        <Body>
+          Review the plan you confirmed, its current position, and the
+          information available for guided planning.
+        </Body>
+        {openPlanningReview ? (
+          <Action
+            title="Review planning information"
+            variant="secondary"
+            compact
+            onPress={openPlanningReview}
+          />
+        ) : null}
+      </Card>
+      <TrainingPositionCard />
+      {availabilityEnabled ? (
+        <AvailabilitySettings
+          tripMessage={tripMessage}
+          clearTripMessage={() => setTripMessage(null)}
+        />
+      ) : null}
+    </View>
+  ) : null;
+
   return (
     <Screen
       title={
@@ -566,30 +603,22 @@ export function CoachScreen({
         ? coaching
         : !panel &&
           (weeklyReviewEnabled ? (
-            <PlanProposalReview>{coaching}</PlanProposalReview>
+            <PlanProposalReview>
+              {coaching}
+              {planGroup}
+            </PlanProposalReview>
           ) : (
-            coaching
+            <>
+              {coaching}
+              {planGroup}
+            </>
           ))}
-      {!panel && <TrainingPositionCard />}
-      {!panel && openPlanningReview && (
-        <Card title="Review planning information">
-          <Body>
-            See your existing plan position or the information available for
-            guided planning.
-          </Body>
-          <Action
-            title="Open planning review"
-            variant="secondary"
-            onPress={openPlanningReview}
-          />
-        </Card>
-      )}
-      {availabilityEnabled && panel !== "settings" && (
+      {availabilityEnabled && panel === "access" ? (
         <AvailabilitySettings
           tripMessage={tripMessage}
           clearTripMessage={() => setTripMessage(null)}
         />
-      )}
+      ) : null}
     </Screen>
   );
 }
@@ -599,17 +628,19 @@ function CoachRow({
   title = label,
   onPress,
   disabled,
+  expanded,
 }: {
   label: string;
   title?: string;
   onPress: () => void;
   disabled: boolean;
+  expanded?: boolean;
 }) {
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
-      accessibilityState={{ disabled }}
+      accessibilityState={{ disabled, expanded }}
       disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => [
@@ -626,6 +657,7 @@ function CoachRow({
 }
 
 const styles = StyleSheet.create({
+  planGroup: { gap: 12 },
   topics: { gap: 3 },
   sectionTitle: {
     color: palette.ink,

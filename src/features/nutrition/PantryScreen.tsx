@@ -60,7 +60,7 @@ function NextPlannedRide() {
       : null
     : null;
   return (
-    <Card title="Next planned bike session">
+    <Card title="Next ride">
       {!planner ? (
         <Body>No upcoming ride details are available here.</Body>
       ) : planner.loading ? (
@@ -169,6 +169,7 @@ export function PantryScreen() {
   }
 
   function beginEdit(item: PantryItem) {
+    setConfirmDelete(null);
     setFormOpen(true);
     setEditing(item.id);
     setDraft({
@@ -191,6 +192,7 @@ export function PantryScreen() {
       if (editing === item.id) {
         setDraft(blank());
         setEditing(undefined);
+        setFormOpen(false);
       }
     } catch (cause) {
       setError(
@@ -203,8 +205,10 @@ export function PantryScreen() {
     }
   }
 
+  const editedItem = items.find(({ id }) => id === editing);
+
   return (
-    <Screen title="Nutrition" eyebrow="FUEL & SUPPLIES" demo={!connected}>
+    <Screen title="Nutrition" demo={!connected}>
       <NextPlannedRide />
       <FuelingRehearsal />
       {!connected ? (
@@ -215,30 +219,12 @@ export function PantryScreen() {
           </Body>
         </Card>
       ) : (
-        <>
-          <Card title="Your inventory">
-            <Action
-              title={
-                formOpen
-                  ? editing
-                    ? "Cancel edit"
-                    : "Close item form"
-                  : "Add inventory item"
-              }
-              variant="secondary"
-              onPress={() => {
-                setFormOpen((open) => !open);
-                if (formOpen) {
-                  setDraft(blank());
-                  setEditing(undefined);
-                  setError("");
-                }
-              }}
-              disabled={busy}
-            />
-          </Card>
+        <Card title="Inventory">
           {formOpen ? (
-            <Card title={editing ? "Edit inventory item" : "Add to inventory"}>
+            <View style={styles.form}>
+              <Text accessibilityRole="header" style={styles.name}>
+                {editing ? "Edit inventory item" : "Add to inventory"}
+              </Text>
               <Field
                 label="Item name"
                 value={draft.name}
@@ -297,7 +283,7 @@ export function PantryScreen() {
                 means none was provided; storage safety depends on the product
                 and its conditions.
               </Body>
-              <Notice>{error}</Notice>
+              {!confirmDelete && <Notice>{error}</Notice>}
               {verifyBeforeCreate ? (
                 <Body>
                   Refresh and check your inventory before adding this item
@@ -306,129 +292,153 @@ export function PantryScreen() {
               ) : null}
               <Action
                 title={busy ? "Saving…" : editing ? "Save changes" : "Add item"}
+                compact
                 onPress={() => void submit()}
                 disabled={
                   busy ||
                   loading ||
                   Boolean(loadError) ||
+                  Boolean(confirmDelete) ||
                   (verifyBeforeCreate && !editing)
                 }
               />
-              {editing ? (
-                <Action
-                  title="Cancel edit"
-                  onPress={() => {
-                    setDraft(blank());
-                    setEditing(undefined);
-                    setFormOpen(false);
-                    setError("");
-                  }}
-                  disabled={busy}
-                />
-              ) : null}
-            </Card>
-          ) : null}
-          <Card>
-            {loading ? (
-              <Body>Loading your inventory…</Body>
-            ) : items.length ? (
-              items.map((item) => (
-                <View key={item.id} style={styles.item}>
-                  <View style={styles.itemInfo}>
-                    <Text style={styles.name}>{item.name}</Text>
-                    <Text style={styles.detail}>
-                      {storageNames[item.storage_location]}
-                      {item.quantity_text ? ` · ${item.quantity_text}` : ""}
-                    </Text>
-                    <Text style={styles.detail}>
-                      {item.use_by_date
-                        ? `Package use-by: ${item.use_by_date}`
-                        : "No package date recorded"}
-                    </Text>
-                  </View>
-                  <View style={styles.actions}>
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel={`Edit ${item.name}`}
-                      onPress={() => beginEdit(item)}
-                      disabled={busy}
-                      style={styles.target}
-                    >
-                      <Text style={styles.link}>Edit</Text>
-                    </Pressable>
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel={`Delete ${item.name}`}
-                      onPress={() => setConfirmDelete(item)}
-                      disabled={busy}
-                      style={styles.target}
-                    >
-                      <Text style={styles.link}>Delete</Text>
-                    </Pressable>
-                  </View>
-                  {confirmDelete?.id === item.id ? (
-                    <View style={styles.confirmation}>
-                      <Text
-                        accessibilityRole="alert"
-                        style={styles.confirmText}
-                      >
-                        Delete {item.name} from your inventory?
-                      </Text>
-                      <View style={styles.actions}>
-                        <Pressable
-                          accessibilityRole="button"
-                          onPress={() => setConfirmDelete(null)}
-                          disabled={busy}
-                          style={styles.target}
-                        >
-                          <Text style={styles.link}>Cancel</Text>
-                        </Pressable>
-                        <Pressable
-                          accessibilityRole="button"
-                          onPress={() => void remove(item)}
-                          disabled={busy}
-                          style={styles.target}
-                        >
-                          <Text style={styles.deleteLink}>Confirm delete</Text>
-                        </Pressable>
-                      </View>
-                    </View>
-                  ) : null}
-                </View>
-              ))
-            ) : loadError ? null : (
-              <View style={styles.empty}>
-                <Text style={styles.name}>
-                  No pantry items yet. Add one above.
-                </Text>
-                <Body>
-                  Add items you already have, with a quantity or package date if
-                  known.
-                </Body>
-              </View>
-            )}
-            {!loading && loadError ? <Notice>{loadError}</Notice> : null}
-            {!loading ? (
               <Action
-                title={
-                  loadError ? "Retry loading inventory" : "Refresh inventory"
-                }
-                variant="secondary"
-                disabled={busy}
+                title={editing ? "Cancel edit" : "Close item form"}
+                variant="quiet"
+                compact
                 onPress={() => {
-                  setLoading(true);
-                  setAttempt((value) => value + 1);
+                  setDraft(blank());
+                  setEditing(undefined);
+                  setFormOpen(false);
+                  setConfirmDelete(null);
+                  setError("");
                 }}
+                disabled={busy}
               />
-            ) : null}
-          </Card>
-        </>
+              {editedItem && !confirmDelete && (
+                <Action
+                  title={`Delete ${editedItem.name}`}
+                  variant="quiet"
+                  compact
+                  onPress={() => {
+                    setError("");
+                    setConfirmDelete(editedItem);
+                  }}
+                  disabled={busy || loading || Boolean(loadError)}
+                />
+              )}
+              {confirmDelete && (
+                <View style={styles.confirmation}>
+                  <Notice>{`Delete ${confirmDelete.name} from your inventory?`}</Notice>
+                  <Notice>{error}</Notice>
+                  <View style={styles.options}>
+                    <Action
+                      title="Cancel deletion"
+                      variant="quiet"
+                      compact
+                      onPress={() => {
+                        setConfirmDelete(null);
+                        setError("");
+                      }}
+                      disabled={busy}
+                    />
+                    <Action
+                      title="Confirm delete"
+                      variant="secondary"
+                      compact
+                      onPress={() => void remove(confirmDelete)}
+                      disabled={busy || loading || Boolean(loadError)}
+                    />
+                  </View>
+                </View>
+              )}
+            </View>
+          ) : null}
+          {loading ? (
+            <Body>Loading your inventory…</Body>
+          ) : items.length ? (
+            items.map((item) => (
+              <Pressable
+                key={item.id}
+                accessibilityRole="button"
+                accessibilityLabel={`Edit ${item.name}`}
+                accessibilityHint={[
+                  storageNames[item.storage_location],
+                  item.quantity_text,
+                  item.use_by_date && `Package use-by ${item.use_by_date}`,
+                ]
+                  .filter(Boolean)
+                  .join(", ")}
+                onPress={() => beginEdit(item)}
+                disabled={busy || formOpen}
+                style={({ pressed }) => [
+                  styles.item,
+                  pressed && styles.itemPressed,
+                ]}
+              >
+                <View style={styles.itemInfo}>
+                  <Text style={styles.name}>{item.name}</Text>
+                  <Text style={styles.detail}>
+                    {storageNames[item.storage_location]}
+                    {item.quantity_text ? ` · ${item.quantity_text}` : ""}
+                  </Text>
+                  <Text style={styles.detail}>
+                    {item.use_by_date
+                      ? `Package use-by: ${item.use_by_date}`
+                      : "No package date recorded"}
+                  </Text>
+                </View>
+                <Text aria-hidden style={styles.chevron}>
+                  ›
+                </Text>
+              </Pressable>
+            ))
+          ) : loadError ? null : (
+            <View style={styles.empty}>
+              <Text style={styles.name}>No pantry items yet.</Text>
+              <Body>
+                Add items you already have, with a quantity or package date if
+                known.
+              </Body>
+            </View>
+          )}
+          {!loading && loadError ? <Notice>{loadError}</Notice> : null}
+          {!formOpen && (
+            <Action
+              title="Add inventory item"
+              variant="quiet"
+              compact
+              onPress={() => setFormOpen(true)}
+              disabled={busy}
+            />
+          )}
+          {!loading ? (
+            <Action
+              title={
+                loadError ? "Retry loading inventory" : "Refresh inventory"
+              }
+              variant="secondary"
+              compact
+              disabled={busy}
+              onPress={() => {
+                setLoading(true);
+                setAttempt((value) => value + 1);
+              }}
+            />
+          ) : null}
+        </Card>
       )}
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
+  form: {
+    gap: 10,
+    paddingVertical: 12,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderColor: palette.border,
+  },
   label: { color: palette.ink, fontSize: 15 },
   options: { flexDirection: "row", gap: 8, flexWrap: "wrap" },
   option: {
@@ -445,13 +455,16 @@ const styles = StyleSheet.create({
   item: {
     borderTopWidth: 1,
     borderTopColor: palette.border,
-    paddingTop: 12,
+    minHeight: 48,
+    paddingVertical: 9,
     marginTop: 3,
     flexDirection: "row",
-    flexWrap: "wrap",
+    alignItems: "center",
     justifyContent: "space-between",
     gap: 8,
   },
+  itemPressed: { backgroundColor: palette.wash },
+  chevron: { color: palette.forest, fontSize: 22 },
   itemInfo: { flex: 1, gap: 3 },
   empty: {
     backgroundColor: palette.wash,
@@ -461,10 +474,5 @@ const styles = StyleSheet.create({
   },
   name: { color: palette.ink, fontSize: 16, fontWeight: "700" },
   detail: { color: palette.muted, fontSize: 13 },
-  actions: { gap: 12, justifyContent: "center" },
-  target: { minHeight: 48, minWidth: 48, justifyContent: "center" },
-  confirmation: { flexBasis: "100%", paddingTop: 6, gap: 8 },
-  confirmText: { color: palette.ink, fontSize: 14 },
-  link: { color: palette.forest, fontWeight: "700", padding: 4 },
-  deleteLink: { color: "#9c2f27", fontWeight: "700", padding: 4 },
+  confirmation: { paddingTop: 6, gap: 8 },
 });

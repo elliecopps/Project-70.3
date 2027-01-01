@@ -60,8 +60,13 @@ it("applies a proposal only after explicit confirmation and refreshes the calend
     .mockResolvedValue([{ ...proposal, status: "approved" }]);
 
   await render(<PlanProposalReview />);
+  expect(
+    await screen.findByText(
+      "Your calendar changes only after you approve this proposal.",
+    ),
+  ).toBeTruthy();
   await fireEvent.press(
-    await screen.findByRole("button", { name: "Review approval" }),
+    await screen.findByRole("button", { name: "Review change" }),
   );
   expect(mockApprove).not.toHaveBeenCalled();
   expect(
@@ -121,7 +126,7 @@ it("recovers an approved decision when its response was lost", async () => {
   mockApprove.mockRejectedValue(new Error("Could not confirm approval."));
   await render(<PlanProposalReview />);
   const decisions = await screen.findAllByRole("button", {
-    name: "Review approval",
+    name: "Review change",
   });
   await fireEvent.press(decisions[0]);
   await fireEvent.press(
@@ -135,7 +140,7 @@ it("recovers an approved decision when its response was lost", async () => {
     await screen.findByRole("button", { name: "Show proposal history" }),
   );
   expect(await screen.findByText("Week of 2027-03-08 · approved")).toBeTruthy();
-  expect(screen.getByRole("button", { name: "Review approval" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Review change" })).toBeTruthy();
   expect(mockReload).toHaveBeenCalledTimes(1);
 });
 
@@ -168,13 +173,13 @@ it("puts pending changes before the conversation and folds away older decisions"
       <Body>Current conversation</Body>
     </PlanProposalReview>,
   );
-  expect(await screen.findByText("Review week of 2027-03-08")).toBeTruthy();
+  expect(await screen.findByText("Pending proposal · Bike")).toBeTruthy();
   expect(screen.getByText(/predates day-only scheduling/)).toBeTruthy();
-  expect(screen.queryByRole("button", { name: "Review approval" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Review change" })).toBeNull();
   expect(screen.getByRole("button", { name: "Reject proposal" })).toBeEnabled();
   expect(screen.queryByText("Week of 2027-03-01 · approved")).toBeNull();
-  const headings = screen.getAllByText(/Review week of|Current conversation/);
-  expect(headings[0]).toHaveTextContent("Review week of 2027-03-08");
+  const headings = screen.getAllByText(/Pending proposal|Current conversation/);
+  expect(headings[0]).toHaveTextContent("Pending proposal · Bike");
   expect(headings[1]).toHaveTextContent("Current conversation");
   await fireEvent.press(
     screen.getByRole("button", { name: "Show proposal history" }),
@@ -182,4 +187,30 @@ it("puts pending changes before the conversation and folds away older decisions"
   expect(screen.getByText("Week of 2027-03-01 · approved")).toBeTruthy();
   expect(screen.getByText(/Original schedule: bike · 2027-03-11/)).toBeTruthy();
   expect(screen.getByText("Fri, Mar 12")).toBeTruthy();
+});
+
+it("names every affected sport and keeps rejection available on the proposal card", async () => {
+  mockLoad.mockResolvedValue([
+    {
+      ...proposal,
+      changes: [
+        proposal.changes[0],
+        {
+          ...proposal.changes[0],
+          session_id: "swim-workout",
+          source_snapshot: {
+            ...proposal.changes[0].source_snapshot,
+            sport: "swim",
+            title: "Easy swim",
+          },
+        },
+      ],
+    },
+  ]);
+  await render(<PlanProposalReview />);
+  expect(
+    await screen.findByText("Pending proposal · Bike · Swim"),
+  ).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Reject proposal" })).toBeEnabled();
+  expect(screen.getByRole("button", { name: "Review change" })).toBeEnabled();
 });

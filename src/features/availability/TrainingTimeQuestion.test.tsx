@@ -20,6 +20,11 @@ beforeEach(() => {
 it("offers an optional skip without writing, then saves explicit zero and unknown separately", async () => {
   await render(<TrainingTimeQuestion ownerId="athlete-a" />);
   await screen.findByRole("button", { name: "Set training time" });
+  expect(
+    screen.getByText(
+      "Skipping leaves your training time unknown and saves nothing.",
+    ),
+  ).toBeTruthy();
   await fireEvent.press(screen.getByRole("button", { name: "Skip for now" }));
   expect(screen.getByText("Skipped for now · not saved")).toBeTruthy();
   expect(mockSave).not.toHaveBeenCalled();

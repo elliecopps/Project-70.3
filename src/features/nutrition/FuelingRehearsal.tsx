@@ -241,8 +241,8 @@ export function FuelingRehearsal() {
       </Body>
       <Notice>{error}</Notice>
       <Body>
-        Plan and record products across bike, transition, run and recovery.
-        Amounts come from labels you enter.
+        Practice fueling for bike, transition, run and recovery using the
+        amounts on your product labels.
       </Body>
       <Action
         title={
@@ -253,6 +253,7 @@ export function FuelingRehearsal() {
               : "Set up fueling rehearsal"
         }
         variant={editingOpen ? "secondary" : "primary"}
+        compact
         onPress={() => setEditingOpen((open) => !open)}
         disabled={loading || busy}
       />
@@ -281,6 +282,7 @@ export function FuelingRehearsal() {
               <Action
                 title={busy ? "Saving…" : "Save rehearsal"}
                 variant="primary"
+                compact
                 onPress={() => void save()}
                 disabled={loading || busy || checkRequired || exampleLoaded}
               />

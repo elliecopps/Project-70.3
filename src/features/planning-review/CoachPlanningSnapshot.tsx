@@ -96,28 +96,38 @@ export function CoachPlanningSnapshot({
           </View>
         </>
       ) : null}
+      <Text accessibilityRole="header" style={styles.sectionLabel}>
+        Reported training · athlete-entered
+      </Text>
       {sports.map((sport) => (
-        <View key={sport} style={styles.sport}>
-          <Text accessibilityRole="header" style={styles.sportLabel}>
-            {sportLabel(sport)}
-          </Text>
+        <View key={`reported-${sport}`} style={styles.row}>
+          <Text style={styles.sportLabel}>{sportLabel(sport)}</Text>
           <Body>{reportedVolume(baseline.recentTraining?.[sport])}</Body>
-          {state.status === "ready" && (
+        </View>
+      ))}
+      {baseline.recentTraining?.strength !== undefined ? (
+        <View style={styles.row}>
+          <Text style={styles.sportLabel}>Strength</Text>
+          <Body>{reportedVolume(baseline.recentTraining.strength)}</Body>
+        </View>
+      ) : null}
+      <Text accessibilityRole="header" style={styles.sectionLabel}>
+        Dated benchmarks · manual test entries
+      </Text>
+      {state.status === "ready" &&
+        sports.map((sport) => (
+          <View key={`benchmark-${sport}`} style={styles.row}>
+            <Text style={styles.sportLabel}>{sportLabel(sport)}</Text>
             <Body>
               {benchmarkText(state.results[sport] ?? null, state.asOfDate)}
             </Body>
-          )}
-        </View>
-      ))}
-      {baseline.recentTraining?.strength ? (
-        <Body>
-          Strength · {reportedVolume(baseline.recentTraining.strength)}
-        </Body>
-      ) : null}
+          </View>
+        ))}
       <View style={styles.action}>
         <Action
           title="Review performance benchmarks"
           variant="quiet"
+          compact
           onPress={() => router.push("/training-benchmarks")}
         />
       </View>
@@ -149,11 +159,17 @@ function reportedVolume(value: Record<string, number> | undefined) {
 }
 
 const styles = StyleSheet.create({
-  sport: {
+  row: {
     gap: 2,
     borderTopWidth: 1,
     borderColor: palette.border,
     paddingTop: 8,
+  },
+  sectionLabel: {
+    color: palette.ink,
+    fontSize: 13,
+    fontWeight: "800",
+    marginTop: 4,
   },
   sportLabel: { color: palette.ink, fontSize: 16, fontWeight: "700" },
   action: { alignItems: "flex-start" },

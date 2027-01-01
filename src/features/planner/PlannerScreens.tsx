@@ -1,15 +1,18 @@
 import { SessionControls } from "./SessionControls";
 import { activitiesAsOf, activitiesInWeek } from "./activities";
 import { GoalForm, WorkoutForm, PlanImportForm } from "./PlannerForms";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "expo-router";
 import {
   Modal,
+  Platform,
   Pressable,
+  PanResponder,
   ScrollView,
   StyleSheet,
   Text,
   View,
+  ViewStyle,
 } from "react-native";
 import { Body, Card, Screen } from "../../components/ui/Screen";
 import { Action, Field, Notice } from "../../components/ui/Form";
@@ -27,6 +30,11 @@ import { LocalDate, PlannedSession } from "../training/model";
 import { friendlyError } from "../account/model";
 import { useProfileTrainingSettings } from "../account/ProfileContext";
 import { TodayBrief, TodayGoal, TodayItem } from "./TodayBrief";
+import {
+  CalendarDropBounds,
+  calendarDateAtPoint,
+  clipCalendarDropBounds,
+} from "./calendarDrop";
 const zone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 function isStaleSchedule(error: unknown): boolean {
   return (
@@ -63,6 +71,111 @@ function cardSession(session: SessionRow): PlannedSession {
     },
     steps: session.workout_steps,
   };
+}
+
+type CalendarDragHandleProps = {
+  session: SessionRow;
+  enabled: boolean;
+  onGrant: (session: SessionRow) => void;
+  onMove: (x: number, y: number) => void;
+  onRelease: (session: SessionRow, x: number, y: number) => void;
+  onCancel: () => void;
+};
+
+function CalendarDragHandle({
+  session,
+  enabled,
+  onGrant,
+  onMove,
+  onRelease,
+  onCancel,
+}: CalendarDragHandleProps) {
+  const pointerId = useRef<number | null>(null);
+  const latest = useRef({
+    session,
+    enabled,
+    onGrant,
+    onMove,
+    onRelease,
+    onCancel,
+  });
+  useEffect(() => {
+    latest.current = { session, enabled, onGrant, onMove, onRelease, onCancel };
+  }, [session, enabled, onGrant, onMove, onRelease, onCancel]);
+  const [responder, setResponder] = useState<ReturnType<
+    typeof PanResponder.create
+  > | null>(null);
+  useEffect(() => {
+    if (Platform.OS === "web") return;
+    setResponder(
+      (current) =>
+        current ??
+        PanResponder.create({
+          onStartShouldSetPanResponder: () => latest.current.enabled,
+          onMoveShouldSetPanResponder: () => latest.current.enabled,
+          onPanResponderGrant: () =>
+            latest.current.onGrant(latest.current.session),
+          onPanResponderMove: (_event, gesture) =>
+            latest.current.onMove(gesture.moveX, gesture.moveY),
+          onPanResponderRelease: (_event, gesture) =>
+            latest.current.onRelease(
+              latest.current.session,
+              gesture.moveX,
+              gesture.moveY,
+            ),
+          onPanResponderTerminate: () => latest.current.onCancel(),
+          onPanResponderTerminationRequest: () => false,
+        }),
+    );
+  }, []);
+  const pointerHandlers =
+    Platform.OS === "web"
+      ? ({
+          onPointerDown: (event: React.PointerEvent<HTMLElement>) => {
+            if (!latest.current.enabled) return;
+            pointerId.current = event.pointerId;
+            event.currentTarget.setPointerCapture(event.pointerId);
+            event.preventDefault();
+            latest.current.onGrant(latest.current.session);
+          },
+          onPointerMove: (event: React.PointerEvent<HTMLElement>) => {
+            if (pointerId.current === event.pointerId) {
+              latest.current.onMove(event.pageX, event.pageY);
+            }
+          },
+          onPointerUp: (event: React.PointerEvent<HTMLElement>) => {
+            if (pointerId.current !== event.pointerId) return;
+            pointerId.current = null;
+            latest.current.onRelease(
+              latest.current.session,
+              event.pageX,
+              event.pageY,
+            );
+          },
+          onPointerCancel: (event: React.PointerEvent<HTMLElement>) => {
+            if (pointerId.current !== event.pointerId) return;
+            pointerId.current = null;
+            latest.current.onCancel();
+          },
+        } as unknown as React.ComponentProps<typeof View>)
+      : {};
+  return (
+    <View
+      {...(Platform.OS === "web" ? pointerHandlers : responder?.panHandlers)}
+      testID={`calendar-drag-${session.id}`}
+      accessibilityRole="button"
+      accessibilityLabel={`Drag ${session.title} to a date to review a move`}
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      style={
+        Platform.OS === "web"
+          ? [calendarStyles.dragHandle, { touchAction: "none" } as ViewStyle]
+          : calendarStyles.dragHandle
+      }
+    >
+      <Text style={calendarStyles.dragHandleText}>⠿</Text>
+    </View>
+  );
 }
 export function TrainingStatus() {
   const { error, loading, reload } = usePlanner();
@@ -234,6 +347,91 @@ export function PersonalCalendar() {
   const [moveWeek, setMoveWeek] = useState(() => week);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const [draggingSessionId, setDraggingSessionId] = useState<string | null>(
+    null,
+  );
+  const [dropDay, setDropDay] = useState<string | null>(null);
+  const dayTargets = useRef(new Map<string, React.ElementRef<typeof View>>());
+  const stripDayTargets = useRef(
+    new Map<string, React.ElementRef<typeof View>>(),
+  );
+  const stripTarget = useRef<React.ElementRef<typeof View> | null>(null);
+  const dragBounds = useRef<Promise<CalendarDropBounds[]> | null>(null);
+  function measureInWindow(
+    target: React.ElementRef<typeof View>,
+    date: string,
+  ) {
+    return new Promise<CalendarDropBounds>((resolve) =>
+      target.measureInWindow((left, top, width, height) =>
+        resolve({ date, left, top, width, height }),
+      ),
+    );
+  }
+  function measureDropTargets() {
+    const visibleDays = Array.from({ length: 7 }, (_, i) => shiftDate(week, i));
+    const targetEntries = visibleDays.flatMap((day) => {
+      const stripTarget = stripDayTargets.current.get(day);
+      const agendaTarget = dayTargets.current.get(day);
+      return [
+        ...(stripTarget
+          ? [{ date: day, target: stripTarget, clipped: true }]
+          : []),
+        ...(agendaTarget
+          ? [{ date: day, target: agendaTarget, clipped: false }]
+          : []),
+      ];
+    });
+    const viewport = stripTarget.current;
+    return Promise.all([
+      ...targetEntries.map(({ date: targetDate, target }) =>
+        measureInWindow(target, targetDate),
+      ),
+      ...(viewport ? [measureInWindow(viewport, "")] : []),
+    ]).then((measured) => {
+      if (!viewport) return measured;
+      const viewportBounds = measured[measured.length - 1];
+      // The strip's own targets are first; intersect each with the horizontal scroll viewport.
+      const visible = measured
+        .slice(0, -1)
+        .map((bound, index) =>
+          targetEntries[index]?.clipped
+            ? clipCalendarDropBounds(bound, viewportBounds)
+            : bound,
+        );
+      return visible.filter(
+        (bound): bound is CalendarDropBounds => bound !== null,
+      );
+    });
+  }
+  function normalizePointerPoint(x: number, y: number) {
+    return Platform.OS === "web" && typeof window !== "undefined"
+      ? { x: x - window.scrollX, y: y - window.scrollY }
+      : { x, y };
+  }
+  async function finishCalendarDrop(session: SessionRow, x: number, y: number) {
+    const bounds = await (dragBounds.current ?? measureDropTargets());
+    const point = normalizePointerPoint(x, y);
+    const destination = calendarDateAtPoint(bounds, point.x, point.y);
+    setDraggingSessionId(null);
+    setDropDay(null);
+    dragBounds.current = null;
+    if (!destination) {
+      setMessage(
+        "Drop on a visible date to review the move, or use Move to choose another date.",
+      );
+      return;
+    }
+    if (destination === session.scheduled_date) {
+      setMessage("That workout is already scheduled for this date.");
+      return;
+    }
+    setSelected(session);
+    setManagingWorkout(false);
+    setEditingMove(true);
+    setDate(destination);
+    setMoveWeek(mondayOf(destination));
+    setMessage("Review the proposed date, then confirm the move to save it.");
+  }
   async function move() {
     if (!selected || !canMove) return;
     setBusy(true);
@@ -308,9 +506,16 @@ export function PersonalCalendar() {
       )}
       {!loading && !error && (
         <>
+          <Body>
+            Drag a planned workout by its handle to a visible date to review the
+            move before saving.
+          </Body>
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
+            ref={(node) => {
+              stripTarget.current = node;
+            }}
             contentContainerStyle={calendarStyles.weekStrip}
             accessibilityLabel="Choose a day in this week"
           >
@@ -323,6 +528,10 @@ export function PersonalCalendar() {
                 return (
                   <Pressable
                     key={day}
+                    ref={(node) => {
+                      if (node) stripDayTargets.current.set(day, node);
+                      else stripDayTargets.current.delete(day);
+                    }}
                     accessibilityRole="button"
                     accessibilityLabel={`${formatLocalDate(day, true)}${count ? `, ${count} workouts scheduled` : ", no workouts scheduled"}`}
                     accessibilityState={{ selected: selectedDay }}
@@ -333,12 +542,16 @@ export function PersonalCalendar() {
                     style={[
                       calendarStyles.day,
                       selectedDay && calendarStyles.daySelected,
+                      draggingSessionId && calendarStyles.dayDragEligible,
+                      dropDay === day && calendarStyles.dayDropTarget,
                     ]}
                   >
                     <Text
                       style={[
                         calendarStyles.dayName,
-                        selectedDay && calendarStyles.daySelectedText,
+                        selectedDay &&
+                          dropDay !== day &&
+                          calendarStyles.daySelectedText,
                       ]}
                     >
                       {new Date(`${day}T12:00:00Z`).toLocaleDateString(
@@ -349,7 +562,9 @@ export function PersonalCalendar() {
                     <Text
                       style={[
                         calendarStyles.dayNumber,
-                        selectedDay && calendarStyles.daySelectedText,
+                        selectedDay &&
+                          dropDay !== day &&
+                          calendarStyles.daySelectedText,
                       ]}
                     >
                       {day.slice(-2)}
@@ -358,7 +573,9 @@ export function PersonalCalendar() {
                       style={[
                         calendarStyles.dayMark,
                         count > 0 && calendarStyles.dayMarkActive,
-                        selectedDay && calendarStyles.dayMarkSelected,
+                        selectedDay &&
+                          dropDay !== day &&
+                          calendarStyles.dayMarkSelected,
                       ]}
                     />
                   </Pressable>
@@ -375,6 +592,7 @@ export function PersonalCalendar() {
                 setManagingWorkout(false);
                 setEditingMove(false);
               }}
+              compact
             />
             <Action
               title="Import plan"
@@ -385,11 +603,13 @@ export function PersonalCalendar() {
                 setManagingWorkout(false);
                 setEditingMove(false);
               }}
+              compact
             />
             {focusedDay && (
               <Action
                 title="Show full week"
                 onPress={() => setFocusedDay(null)}
+                compact
               />
             )}
           </View>
@@ -448,17 +668,25 @@ export function PersonalCalendar() {
             <>
               {(focusedDay
                 ? [focusedDay]
-                : Array.from({ length: 7 }, (_, i) =>
-                    shiftDate(week, i),
-                  ).filter((day) =>
-                    sessions.some((s) => s.scheduled_date === day),
-                  )
+                : Array.from({ length: 7 }, (_, i) => shiftDate(week, i))
               ).map((day) => {
                 const daySessions = sessions.filter(
                   (s) => s.scheduled_date === day,
                 );
                 return (
-                  <View key={day} style={calendarStyles.agendaDay}>
+                  <View
+                    key={day}
+                    ref={(node) => {
+                      if (node) {
+                        dayTargets.current.set(day, node);
+                      } else dayTargets.current.delete(day);
+                    }}
+                    style={[
+                      calendarStyles.agendaDay,
+                      draggingSessionId && calendarStyles.dayDragEligible,
+                      dropDay === day && calendarStyles.dayDropTarget,
+                    ]}
+                  >
                     <View style={calendarStyles.agendaDate}>
                       <Text style={calendarStyles.agendaWeekday}>
                         {new Date(`${day}T12:00:00Z`)
@@ -498,6 +726,7 @@ export function PersonalCalendar() {
                             : workoutSummary === "Planned workout"
                               ? "Planned"
                               : `${workoutSummary} · Planned`;
+                        const canDrag = s.status === "planned" && !actual;
                         return (
                           <View key={s.id} style={calendarStyles.agendaItem}>
                             <Pressable
@@ -542,17 +771,51 @@ export function PersonalCalendar() {
                                 ›
                               </Text>
                             </Pressable>
+                            {canDrag && (
+                              <CalendarDragHandle
+                                session={s}
+                                enabled={canDrag}
+                                onGrant={(session) => {
+                                  dragBounds.current = measureDropTargets();
+                                  setDraggingSessionId(session.id);
+                                  setDropDay(null);
+                                }}
+                                onMove={(x, y) => {
+                                  const point = normalizePointerPoint(x, y);
+                                  void (
+                                    dragBounds.current ?? Promise.resolve([])
+                                  ).then((bounds) =>
+                                    setDropDay(
+                                      calendarDateAtPoint(
+                                        bounds,
+                                        point.x,
+                                        point.y,
+                                      ),
+                                    ),
+                                  );
+                                }}
+                                onRelease={(session, x, y) => {
+                                  void finishCalendarDrop(session, x, y);
+                                }}
+                                onCancel={() => {
+                                  dragBounds.current = null;
+                                  setDraggingSessionId(null);
+                                  setDropDay(null);
+                                  setMessage(
+                                    "Move cancelled. No schedule changes were saved.",
+                                  );
+                                }}
+                              />
+                            )}
                             <View style={calendarStyles.agendaActions}>
                               <Pressable
                                 accessibilityRole="button"
-                                accessibilityLabel={`Move workout: ${s.title}`}
+                                accessibilityLabel={`Move workout: ${s.title}, scheduled ${formatLocalDate(s.scheduled_date, true)}`}
                                 onPress={() => {
                                   setSelected(s);
                                   setManagingWorkout(false);
                                   setEditingMove(true);
                                   setDate(s.scheduled_date);
-                                  setActiveDay(s.scheduled_date);
-                                  setFocusedDay(s.scheduled_date);
                                   setMoveWeek(mondayOf(s.scheduled_date));
                                   setMessage("");
                                 }}
@@ -778,12 +1041,12 @@ const calendarStyles = StyleSheet.create({
     gap: 8,
     marginBottom: 8,
   },
-  weekStrip: { flexDirection: "row", gap: 6, marginTop: 8, marginBottom: 12 },
+  weekStrip: { flexDirection: "row", gap: 2, marginTop: 8, marginBottom: 12 },
   day: {
-    width: 43,
+    width: 48,
     minHeight: 68,
     borderRadius: 11,
-    borderWidth: 1,
+    borderWidth: 2,
     borderColor: palette.border,
     backgroundColor: "#FFFFFF",
     alignItems: "center",
@@ -791,6 +1054,8 @@ const calendarStyles = StyleSheet.create({
     gap: 2,
   },
   daySelected: { backgroundColor: "#163E35", borderColor: "#163E35" },
+  dayDragEligible: { borderColor: "#79521D" },
+  dayDropTarget: { backgroundColor: "#D9F171", borderColor: "#163E35" },
   dayName: { color: palette.muted, fontSize: 11, fontWeight: "600" },
   dayNumber: {
     color: palette.ink,
@@ -807,7 +1072,14 @@ const calendarStyles = StyleSheet.create({
   },
   dayMarkActive: { backgroundColor: "#79521D" },
   dayMarkSelected: { backgroundColor: "#D9F171" },
-  agendaDay: { flexDirection: "row", gap: 12, paddingVertical: 8 },
+  agendaDay: {
+    minHeight: 64,
+    flexDirection: "row",
+    gap: 12,
+    paddingVertical: 8,
+    borderWidth: 2,
+    borderColor: "transparent",
+  },
   agendaDate: { width: 40, paddingTop: 7, alignItems: "center" },
   agendaWeekday: {
     color: palette.muted,
@@ -824,16 +1096,32 @@ const calendarStyles = StyleSheet.create({
   },
   agendaItems: { flex: 1, borderTopWidth: 1, borderColor: palette.border },
   agendaItem: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
     borderBottomWidth: 1,
     borderColor: palette.border,
     paddingVertical: 4,
   },
   agendaWorkout: {
+    flex: 1,
+    minWidth: 110,
     minHeight: 60,
     flexDirection: "row",
     alignItems: "center",
     gap: 10,
   },
+  dragHandle: {
+    width: 48,
+    height: 48,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: palette.border,
+    backgroundColor: "#FFFFFF",
+  },
+  dragHandleText: { color: palette.forest, fontSize: 22, fontWeight: "700" },
   sportMark: { width: 6, height: 42, borderRadius: 3 },
   agendaCopy: { flex: 1, gap: 1 },
   agendaSport: {
@@ -851,9 +1139,15 @@ const calendarStyles = StyleSheet.create({
   },
   agendaMeta: { color: palette.muted, fontSize: 13, lineHeight: 18 },
   agendaChevron: { color: palette.forest, fontSize: 23, paddingHorizontal: 5 },
-  agendaActions: { flexDirection: "row", gap: 4, paddingLeft: 16 },
+  agendaActions: {
+    width: "100%",
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 4,
+    paddingLeft: 16,
+  },
   agendaAction: {
-    minHeight: 40,
+    minHeight: 48,
     justifyContent: "center",
     paddingHorizontal: 10,
   },

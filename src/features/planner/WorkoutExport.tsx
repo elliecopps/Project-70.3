@@ -53,6 +53,7 @@ export function WorkoutExport({
       <Action
         title="Download FIT file"
         variant="secondary"
+        compact
         onPress={download}
         disabled={disabled}
       />

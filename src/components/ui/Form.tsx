@@ -24,6 +24,7 @@ export function Action({
   selected,
   accessibilityLabel,
   variant = "primary",
+  compact = false,
 }: {
   title: string;
   onPress: () => void;
@@ -31,6 +32,7 @@ export function Action({
   selected?: boolean;
   accessibilityLabel?: string;
   variant?: "primary" | "secondary" | "quiet";
+  compact?: boolean;
 }) {
   return (
     <Pressable
@@ -43,6 +45,7 @@ export function Action({
         styles.button,
         (selected === false || variant === "secondary") && styles.secondary,
         variant === "quiet" && styles.quiet,
+        compact && styles.compact,
         (disabled || pressed) && { opacity: disabled ? 0.55 : 0.8 },
       ]}
     >
@@ -91,5 +94,6 @@ const styles = StyleSheet.create({
     borderColor: palette.border,
   },
   quiet: { backgroundColor: "transparent", borderWidth: 0 },
+  compact: { alignSelf: "flex-start", minWidth: 48, maxWidth: "100%" },
   secondaryText: { color: palette.forest },
 });

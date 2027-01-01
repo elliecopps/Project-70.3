@@ -85,7 +85,7 @@ it("keeps entered values and reports a save failure", async () => {
     ),
   );
   await render(<PantryScreen />);
-  await screen.findByText("No pantry items yet. Add one above.");
+  await screen.findByText("No pantry items yet.");
   await fireEvent.press(
     screen.getByRole("button", { name: "Add inventory item" }),
   );
@@ -105,13 +105,22 @@ it("keeps entered values and reports a save failure", async () => {
 
 it("asks for confirmation before deleting", async () => {
   (loadPantryItems as jest.Mock).mockResolvedValue([item]);
+  (deletePantryItem as jest.Mock).mockRejectedValueOnce(
+    new Error("Could not delete. Retry when connected."),
+  );
   await render(<PantryScreen />);
   await screen.findByText("Oats");
+  await fireEvent.press(screen.getByRole("button", { name: "Edit Oats" }));
   await fireEvent.press(screen.getByRole("button", { name: "Delete Oats" }));
   expect(screen.getByText("Delete Oats from your inventory?")).toBeTruthy();
   expect(deletePantryItem).not.toHaveBeenCalled();
   await fireEvent.press(screen.getByRole("button", { name: "Confirm delete" }));
-  await waitFor(() => expect(deletePantryItem).toHaveBeenCalledWith(item.id));
+  expect(
+    await screen.findByText("Could not delete. Retry when connected."),
+  ).toBeTruthy();
+  await fireEvent.press(screen.getByRole("button", { name: "Confirm delete" }));
+  await waitFor(() => expect(screen.queryByText("Oats")).toBeNull());
+  expect(deletePantryItem).toHaveBeenCalledWith(item.id);
 });
 
 it("keeps a draft and blocks writes until initial inventory loads", async () => {
@@ -131,7 +140,7 @@ it("keeps a draft and blocks writes until initial inventory loads", async () => 
   expect(screen.getByRole("button", { name: "Add item" })).toBeDisabled();
   expect(savePantryItem).not.toHaveBeenCalled();
   resolveInitialLoad([]);
-  await screen.findByText("No pantry items yet. Add one above.");
+  await screen.findByText("No pantry items yet.");
   await fireEvent.press(screen.getByRole("button", { name: "Add item" }));
   expect(screen.getByText("Oats")).toBeTruthy();
 });

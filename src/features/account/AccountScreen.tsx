@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { backend } from "../../lib/supabase";
 import { Body, Card, JournalFrame, Screen } from "../../components/ui/Screen";
 import { Action, Field, Notice } from "../../components/ui/Form";
+import { JournalRow } from "../../components/ui/JournalRow";
 import {
   credentialsSchema,
   friendlyError,
@@ -174,82 +175,83 @@ export function ProfileScreen({ children }: { children: React.ReactNode }) {
         onRequestClose={closeAccount}
         animationType="slide"
       >
-        <Screen title="Account" eyebrow="ATHLETE ACCOUNT" demo={false}>
+        <Screen title="Account" demo={false}>
           <Card title={profile.display_name}>
             <Body>Training timezone · {profile.time_zone}</Body>
             <Body>
               Pool length · {profile.pool_length_m} m · {profile.unit_system}
             </Body>
+            <JournalRow
+              title="Edit athlete profile"
+              onPress={() => {
+                closeAccount();
+                setEditing(true);
+              }}
+            />
           </Card>
-          <Action
-            title="Edit athlete profile"
-            variant="secondary"
-            onPress={() => {
-              closeAccount();
-              setEditing(true);
-            }}
-          />
-          <Action
-            title="Training baseline"
-            variant="secondary"
-            onPress={() => {
-              closeAccount();
-              router.push("/training-baseline");
-            }}
-          />
-          <Action
-            title="Performance benchmarks"
-            variant="secondary"
-            onPress={() => {
-              closeAccount();
-              router.push("/training-benchmarks");
-            }}
-          />
-          <Action
-            title="Race goal"
-            variant="secondary"
-            onPress={() => {
-              closeAccount();
-              router.push("/race-goal");
-            }}
-          />
-          <Action
-            title="Training access"
-            variant="secondary"
-            onPress={() => {
-              closeAccount();
-              router.push({
-                pathname: "/(tabs)/coach",
-                params: { section: "access" },
-              });
-            }}
-          />
-          <Action
-            title="Privacy & coaching"
-            variant="secondary"
-            onPress={() => {
-              closeAccount();
-              router.push({
-                pathname: "/(tabs)/coach",
-                params: { section: "settings" },
-              });
-            }}
-          />
-          <Action
-            title={showExport ? "Close export details" : "Export training data"}
-            variant="secondary"
-            onPress={() => setShowExport(!showExport)}
-          />
-          {showExport && (
-            <Card title="Export your training data">
+          <Card title="Training">
+            <JournalRow
+              title="Training baseline"
+              separator={false}
+              onPress={() => {
+                closeAccount();
+                router.push("/training-baseline");
+              }}
+            />
+            <JournalRow
+              title="Performance benchmarks"
+              onPress={() => {
+                closeAccount();
+                router.push("/training-benchmarks");
+              }}
+            />
+            <JournalRow
+              title="Race goal"
+              onPress={() => {
+                closeAccount();
+                router.push("/race-goal");
+              }}
+            />
+            <JournalRow
+              title="Training access"
+              onPress={() => {
+                closeAccount();
+                router.push({
+                  pathname: "/(tabs)/coach",
+                  params: { section: "access" },
+                });
+              }}
+            />
+          </Card>
+          <Card title="Data & sign-in">
+            <JournalRow
+              title="Privacy & coaching"
+              separator={false}
+              onPress={() => {
+                closeAccount();
+                router.push({
+                  pathname: "/(tabs)/coach",
+                  params: { section: "settings" },
+                });
+              }}
+            />
+            <JournalRow
+              title={
+                showExport ? "Close export details" : "Export training data"
+              }
+              expanded={showExport}
+              onPress={() => setShowExport((current) => !current)}
+            />
+            {showExport && (
               <TrainingDataExport key={userId} expectedUserId={userId} />
-            </Card>
-          )}
-          <SignOut requireConfirmation />
+            )}
+            <SignOut requireConfirmation />
+          </Card>
           <Action
             title="Close account settings"
             onPress={closeAccount}
             variant="quiet"
+            compact
           />
         </Screen>
       </Modal>
@@ -276,6 +278,8 @@ export function SignOut({
       setBusy(false);
     }
   }
+  if (requireConfirmation && !confirm)
+    return <JournalRow title="Sign out" onPress={() => setConfirm(true)} />;
   return (
     <>
       {confirm && (
@@ -286,16 +290,15 @@ export function SignOut({
       <Action
         title={confirm ? "Confirm sign out" : "Sign out"}
         variant="secondary"
-        onPress={() => {
-          if (requireConfirmation && !confirm) setConfirm(true);
-          else void signOut();
-        }}
+        onPress={() => void signOut()}
         disabled={busy}
+        compact={requireConfirmation}
       />
       {confirm && !busy && (
         <Action
           title="Cancel sign out"
           variant="quiet"
+          compact
           onPress={() => {
             setConfirm(false);
             setError("");
