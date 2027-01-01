@@ -107,12 +107,6 @@ export function PlanProposalReview({ children }: { children?: ReactNode }) {
     setError("");
   }
 
-  const rejectedRecovery = proposals.filter(
-    ({ status, changes }) =>
-      status === "rejected" &&
-      changes.some(({ patch }) => patch.status === "skipped"),
-  );
-
   function proposalCard(proposal: PlanProposal) {
     const isPending = proposal.status === "pending";
     const isOnlyPending =
@@ -336,12 +330,6 @@ export function PlanProposalReview({ children }: { children?: ReactNode }) {
               onReconcile={reconcileAfterUncertainDraft}
             />
             <WeeklyRecoveryDraft
-              previousReason={rejectedRecovery[0]?.rejection_reason}
-              rejectedSessionIds={rejectedRecovery.flatMap(({ changes }) =>
-                changes
-                  .filter(({ patch }) => patch.status === "skipped")
-                  .map(({ session_id }) => session_id),
-              )}
               hasPendingProposal={pending.length > 0}
               onDraft={refresh}
             />

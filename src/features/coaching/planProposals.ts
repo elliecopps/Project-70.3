@@ -58,6 +58,11 @@ export type PlanProposal = z.infer<typeof proposalSchema>;
 export type ReviewCandidate = z.infer<typeof candidateSchema> & {
   plan: z.infer<typeof planSchema>;
 };
+const rejectedRecoverySchema = proposalSchema.pick({
+  week_start: true,
+  rejection_reason: true,
+  changes: true,
+});
 
 export async function loadWeeklyReviewContext() {
   const { data: profile, error: profileError } = await backend()
@@ -101,6 +106,64 @@ export async function loadWeeklyReviewContext() {
         : [];
     });
   return { timeZone, today, candidates };
+}
+
+export async function loadRecoveryReviewContext() {
+  const context = await loadWeeklyReviewContext();
+  const declinedOptions = await loadDeclinedRecoveryOptions(context.candidates);
+  return { ...context, declinedOptions };
+}
+
+async function loadDeclinedRecoveryOptions(candidates: ReviewCandidate[]) {
+  if (candidates.length === 0) return [];
+  const planIds = [...new Set(candidates.map(({ plan }) => plan.id))];
+  const weekStarts = [
+    ...new Set(
+      candidates.map(({ scheduled_date }) => mondayOf(scheduled_date)),
+    ),
+  ];
+  const batchSize = 100;
+  const remaining = new Set(
+    candidates.map(
+      ({ id, scheduled_date }) => `${id}:${mondayOf(scheduled_date)}`,
+    ),
+  );
+  const declined: {
+    sessionId: string;
+    weekStart: string;
+    reason: string | null;
+  }[] = [];
+  let offset = 0;
+  while (remaining.size > 0) {
+    const { data, error } = await backend()
+      .from("plan_proposals")
+      .select("week_start,rejection_reason,changes")
+      .eq("status", "rejected")
+      .in("training_plan_id", planIds)
+      .in("week_start", weekStarts)
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false })
+      .range(offset, offset + batchSize - 1);
+    if (error) throw new Error("Could not load past recovery decisions.");
+    const rows = z.array(rejectedRecoverySchema).parse(data);
+    for (const row of rows) {
+      for (const { session_id, patch } of row.changes) {
+        if (
+          patch.status === "skipped" &&
+          remaining.delete(`${session_id}:${row.week_start}`)
+        ) {
+          declined.push({
+            sessionId: session_id,
+            weekStart: row.week_start,
+            reason: row.rejection_reason,
+          });
+        }
+      }
+    }
+    if (rows.length < batchSize) break;
+    offset += batchSize;
+  }
+  return declined;
 }
 
 /** Persist a batch of athlete-selected moves as one reviewable proposal. */

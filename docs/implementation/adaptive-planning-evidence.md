@@ -1,5 +1,7 @@
 # Adaptive planning evidence and release sequence
 
+See the [coaching and sports medicine decision log](coach-decision-log.md) for dated decisions, source access limits, and release status.
+
 ## What the research supports
 
 The same review process can serve running-only and multisport plans. Use the athlete's own recent observations to decide what to ask next. Preserve workout purpose, confirmed commitments and the current phase. Treat automatic changes to intensity, duration or frequency as prescriptions that need separate validation for the intended athletes.

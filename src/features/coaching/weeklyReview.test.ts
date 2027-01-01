@@ -191,4 +191,65 @@ describe("buildWeeklyReview", () => {
       "missing_critical_data",
     ]);
   });
+
+  it("does not combine missed targets across disciplines", () => {
+    const review = buildWeeklyReview({
+      weeks: [
+        week({
+          plannedSessions: [],
+          paceTargetOutcomes: [
+            { id: "swim-a", sport: "swim", outcome: "missed" },
+            { id: "run-a", sport: "run", outcome: "missed" },
+          ],
+        }),
+      ],
+    });
+
+    expect(review.signals.map(({ kind }) => kind)).not.toContain(
+      "repeated_pace_target_misses",
+    );
+    expect(review.followUpQuestions).toEqual([
+      expect.stringContaining("swim pace"),
+      expect.stringContaining("run pace"),
+      expect.stringContaining("Which plan week"),
+    ]);
+  });
+
+  it("puts recovery and repeated targets ahead of workout matching questions", () => {
+    const review = buildWeeklyReview({
+      weeks: [
+        week({
+          unlinkedActivities: [
+            { id: "a", sport: "run" },
+            { id: "b", sport: "bike" },
+            { id: "c", sport: "swim" },
+          ],
+          fatigueReports: [
+            { id: "run-a", status: "unusually_tired" },
+            { id: "swim-a", status: "unusually_tired" },
+          ],
+          paceTargetOutcomes: [
+            { id: "run-a", sport: "run", outcome: "missed" },
+            { id: "swim-a", sport: "swim", outcome: "missed" },
+            { id: "run-b", sport: "run", outcome: "missed" },
+            { id: "swim-b", sport: "swim", outcome: "missed" },
+          ],
+        }),
+      ],
+    });
+
+    expect(review.followUpQuestions.slice(0, 3)).toEqual([
+      expect.stringContaining("recovery"),
+      expect.stringContaining("run pace"),
+      expect.stringContaining("swim pace"),
+    ]);
+    expect(
+      review.signals
+        .filter(({ kind }) => kind === "repeated_pace_target_misses")
+        .map(({ evidenceIds }) => evidenceIds),
+    ).toEqual([
+      ["run-a", "run-b"],
+      ["swim-a", "swim-b"],
+    ]);
+  });
 });

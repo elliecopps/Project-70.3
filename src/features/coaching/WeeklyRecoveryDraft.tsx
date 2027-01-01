@@ -7,22 +7,18 @@ import { usePlanner } from "../planner/PlannerProvider";
 import { mondayOf, shiftDate, todayInZone } from "../planner/schema";
 import {
   draftRecoveryProposal,
-  loadWeeklyReviewContext,
+  loadRecoveryReviewContext,
 } from "./planProposals";
 import { loadCoachingContext } from "./repository";
 import { RecentTrainingEvidence } from "./RecentTrainingEvidence";
 import { buildWeeklyReview, WeeklyReviewWeek } from "./weeklyReview";
 
-type ReviewContext = Awaited<ReturnType<typeof loadWeeklyReviewContext>>;
+type ReviewContext = Awaited<ReturnType<typeof loadRecoveryReviewContext>>;
 
 export function WeeklyRecoveryDraft({
-  previousReason,
-  rejectedSessionIds,
   hasPendingProposal,
   onDraft,
 }: {
-  previousReason?: string | null;
-  rejectedSessionIds: readonly string[];
   hasPendingProposal: boolean;
   onDraft: () => void;
 }) {
@@ -58,7 +54,7 @@ export function WeeklyRecoveryDraft({
 
   useEffect(() => {
     let active = true;
-    void loadWeeklyReviewContext()
+    void loadRecoveryReviewContext()
       .then((data) => {
         if (active) setReview(data);
       })
@@ -96,7 +92,7 @@ export function WeeklyRecoveryDraft({
   if (trainingError)
     return <Body>Refresh your training records before preparing a draft.</Body>;
 
-  const { timeZone, candidates } = review;
+  const { timeZone, candidates, declinedOptions } = review;
   const now = new Date();
   const today = todayInZone(timeZone, now);
   const thisWeek = mondayOf(today);
@@ -158,13 +154,26 @@ export function WeeklyRecoveryDraft({
         kind === "repeated_pace_target_misses") &&
       evidenceIds.length >= 2,
   );
-  const available = candidates.filter(
+  const eligible = candidates.filter(
     (candidate) =>
       candidate.scheduled_date > todayInZone(candidate.time_zone, now) &&
-      !rejectedSessionIds.includes(candidate.id) &&
+      suggested.some(
+        ({ sport }) => sport === undefined || sport === candidate.sport,
+      ) &&
       !activities.some(
         ({ planned_session_id }) => planned_session_id === candidate.id,
       ),
+  );
+  const declined = eligible.flatMap((candidate) => {
+    const previous = declinedOptions.find(
+      ({ sessionId, weekStart }) =>
+        sessionId === candidate.id &&
+        weekStart === mondayOf(candidate.scheduled_date),
+    );
+    return previous ? [{ candidate, reason: previous.reason }] : [];
+  });
+  const available = eligible.filter(
+    ({ id }) => !declined.some(({ candidate }) => candidate.id === id),
   );
   const selected = available.find(({ id }) => id === selectedId);
 
@@ -177,6 +186,9 @@ export function WeeklyRecoveryDraft({
         userId,
         selected,
         suggested
+          .filter(
+            ({ sport }) => sport === undefined || sport === selected.sport,
+          )
           .map(({ weekStart, summary }) => `Week of ${weekStart}: ${summary}`)
           .join(" "),
         recoveryContext,
@@ -220,8 +232,8 @@ export function WeeklyRecoveryDraft({
           </Body>
         ) : (
           <>
-            {suggested.map(({ weekStart, kind, summary }) => (
-              <Body key={`${weekStart}-${kind}`}>
+            {suggested.map(({ weekStart, kind, summary, evidenceIds }) => (
+              <Body key={`${weekStart}-${kind}-${evidenceIds[0]}`}>
                 Week of {weekStart}: {summary}
               </Body>
             ))}
@@ -229,15 +241,19 @@ export function WeeklyRecoveryDraft({
               One option is extra recovery. If you want to consider it, choose
               one lower priority workout you can skip.
             </Body>
-            {previousReason && (
-              <Body>Your last rejection reason: {previousReason}</Body>
-            )}
+            {declined.map(({ candidate, reason }) => (
+              <Body key={candidate.id}>
+                Previously declined for {candidate.title} in the week of{" "}
+                {mondayOf(candidate.scheduled_date)}.
+                {reason ? ` Reason: ${reason}` : ""}
+              </Body>
+            ))}
             {hasPendingProposal ? (
               <Body>Review the open proposal before preparing another.</Body>
             ) : available.length === 0 ? (
               <Body>
-                No new workout options are available on your active plans in the
-                next seven days.
+                No eligible workout options match this feedback on your active
+                plans in the next seven days.
               </Body>
             ) : (
               <>
